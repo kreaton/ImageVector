@@ -24,6 +24,10 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # A failing test stops the release
+      - name: Test
+        run: dotnet test src/Vectorite.Tests
+
       # Keep this version in step with the Velopack package in src/Vectorite/Vectorite.csproj.
       - name: Install vpk
         run: dotnet tool install -g vpk --version 1.3.39-g8d2844f
