@@ -3,6 +3,7 @@ using System.Windows.Threading;
 
 namespace Vectorite;
 
+/// <summary>Opens the main window, and shows unexpected errors instead of closing.</summary>
 public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)

@@ -36,7 +36,8 @@ public static class TextLayout
 
         var pieces = new List<Piece>();
         float width = 0;
-        var lines = s.Text.Replace("\r", "").Split('\n');
+        // Half an emoji, as from a bad paste, is not valid text; EnumerateRunes puts a � in its place.
+        var lines = string.Concat(s.Text.EnumerateRunes()).Replace("\r", "").Split('\n');
         for (int i = 0; i < lines.Length; i++)
         {
             float baseline = -m.Ascent + i * lineHeight, x = 0;

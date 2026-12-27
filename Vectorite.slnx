@@ -2,5 +2,6 @@
   <Folder Name="/src/">
     <Project Path="src/Vectorite.Core/Vectorite.Core.csproj" />
     <Project Path="src/Vectorite/Vectorite.csproj" />
+    <Project Path="src/Vectorite.Tests/Vectorite.Tests.csproj" />
   </Folder>
 </Solution>

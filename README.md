@@ -38,7 +38,7 @@ The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) 
 - Icon preview: a window with the drawing at its real icon sizes, 16 to 256 px, on light and dark, that follows your changes
 - Fills, two-colour gradients at any angle, outlines and opacity. The colour picker has a palette, hue, saturation, brightness, transparency and hex, and new shapes get the colours you picked last
 - Grid, and snapping to objects and the grid
-- Import images, SVG files and icons. Simple SVG shapes become editable, with gradients replaced by a single colour (Vectorite tells you when it does this); files using text, CSS or clipping are placed as one scalable graphic that you can move, resize and rotate
+- Import images, SVG files and icons. Simple SVG shapes become editable, with gradients replaced by a single colour (Vectorite tells you when it does this); files using text, CSS, clipping or overlapping see-through groups are placed as one scalable graphic that you can move, resize and rotate. Pictures an SVG links to on the internet or in other files are never fetched
 - Save as SVG; export a PNG at any size, a multi-size `.ico`, or a PNG set for app icons; copy the canvas to the clipboard as PNG
 
 ## Keyboard shortcuts
@@ -89,12 +89,15 @@ Made by Per Hejndorf, with Claude (Anthropic). **About** lists the libraries too
 
 The app is built with WPF on .NET 10. Drawing, text and export use SkiaSharp, and installs and updates use Velopack.
 
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the design, the components and every class, and how to add a new shape.
+
 | Folder | What's there |
 |---|---|
 | `src/Vectorite.Core` | The document model, geometry, colours, text layout and colour fonts, rendering, PNG and ICO export, SVG save and import. No WPF |
 | `src/Vectorite/MainWindow` | Title bar with the menu and tools, the property panel, commands and keyboard shortcuts; the layer list is in `MainWindow.Layers.cs` |
 | `src/Vectorite/CanvasView`, `Editor` | The drawing canvas with its tools, and the selection and undo history |
 | `src/Vectorite/ColorPicker`, `Dialogs`, `EmojiWindow`, `IconPreviewWindow` | The colour picker, the New and export dialogs, the emoji picker, the icon preview |
+| `src/Vectorite.Tests` | xUnit tests: SVG import, undo and redo, saving, text |
 | `src/Vectorite/AboutWindow`, `BuildInfo`, `Updater`, `Program` | About, version stamping, background updates and Velopack's start-up hook |
 
 ### Build and run
@@ -107,6 +110,12 @@ dotnet build Vectorite.slnx
 
 ```powershell
 dotnet run --project src/Vectorite
+```
+
+### Test
+
+```powershell
+dotnet test src/Vectorite.Tests
 ```
 
 ### Releases

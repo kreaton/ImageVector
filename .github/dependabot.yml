@@ -6,6 +6,7 @@ updates:
     directories:
       - "/src/Vectorite"
       - "/src/Vectorite.Core"
+      - "/src/Vectorite.Tests"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5

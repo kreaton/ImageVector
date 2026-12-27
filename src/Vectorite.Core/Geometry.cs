@@ -2,6 +2,7 @@ using SkiaSharp;
 
 namespace Vectorite.Core;
 
+/// <summary>Outlines, positions, hit testing and combining of shapes.</summary>
 public static class Geometry
 {
     /// <summary>Outline of a shape in local coordinates (0,0)-(Width,Height).</summary>

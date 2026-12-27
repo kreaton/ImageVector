@@ -8,22 +8,22 @@ public sealed class Editor
 {
     private readonly List<Document> _undo = new(), _redo = new();
     private readonly HashSet<string> _selection = new();
-    private string _saved = new Document().ToJson();
+    private Document? _saved = new();    // null = never saved
 
     public Document Doc { get; private set; } = new();
     public event Action? Changed, SelectionChanged;
 
     public List<Shape> Selected => Doc.Shapes.Where(s => _selection.Contains(s.Id)).ToList();
     public bool IsSelected(Shape s) => _selection.Contains(s.Id);
-    public bool Dirty => Doc.ToJson() != _saved;
-    public void MarkSaved() => _saved = Doc.ToJson();
+    public bool Dirty => _saved == null || !Doc.SameAs(_saved);
+    public void MarkSaved() => _saved = Doc.Clone();
 
     public void Load(Document doc, bool saved = true)
     {
         doc.NameNew(doc.Shapes.Where(s => s.Name == null).ToList()); // files from before layers had names
         Doc = doc;
         _undo.Clear(); _redo.Clear(); _selection.Clear();
-        _saved = saved ? doc.ToJson() : "";
+        _saved = saved ? doc.Clone() : null;
         SelectionChanged?.Invoke(); Changed?.Invoke();
     }
 
@@ -34,7 +34,6 @@ public sealed class Editor
         _redo.Clear();
     }
 
-    public void DiscardCheckpoint() { if (_undo.Count > 0) _undo.RemoveAt(_undo.Count - 1); }
     public void NotifyChanged() => Changed?.Invoke();
 
     /// <summary>Makes an undoable change.</summary>
@@ -110,6 +109,8 @@ public sealed class Editor
         s.Y = anchor.Y + (original.CenterY - anchor.Y) * k - s.Height / 2;
         s.StrokeWidth = original.StrokeWidth * k;
         s.CornerRadius = original.CornerRadius * k;
+        s.Dash = original.Dash?.Select(d => d * k).ToArray();
+        s.DashOffset = original.DashOffset * k;
     }
 
     public void Group(bool group)

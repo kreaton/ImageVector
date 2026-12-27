@@ -7,6 +7,7 @@ using SkiaSharp;
 
 namespace Vectorite;
 
+/// <summary>The tools in the tool panel.</summary>
 public enum Tool { Select, Rectangle, Rounded, Ellipse, Line, Triangle, Polygon, Star, Heart, Arrow, Text, Pen }
 
 /// <summary>The drawing surface: renders with Skia and handles selecting, moving, resizing and drawing.</summary>
@@ -276,8 +277,15 @@ public sealed class CanvasView : FrameworkElement
 
     private void BeginTransform()
     {
-        Editor.Checkpoint();
         _before = Editor.Selected.Select(s => s.Clone()).ToList();
+    }
+
+    // A drag becomes an undo step when it first changes something: a mere click must not clear the redo steps.
+    private void Changing()
+    {
+        if (_changed) return;
+        Editor.Checkpoint();
+        _changed = true;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -331,7 +339,7 @@ public sealed class CanvasView : FrameworkElement
         }
         else if (drag is Drag.Move or Drag.Resize or Drag.Rotate)
         {
-            if (_changed) { Editor.NotifyChanged(); Edited?.Invoke(); } else Editor.DiscardCheckpoint();
+            if (_changed) { Editor.NotifyChanged(); Edited?.Invoke(); }
         }
         InvalidateVisual();
     }
@@ -395,9 +403,9 @@ public sealed class CanvasView : FrameworkElement
                 if (_guideY == null) dy = MathF.Round((b.Top + dy) / GridStep) * GridStep - b.Top;
             }
         }
+        Changing();
         var sel = Editor.Selected;
         for (int i = 0; i < sel.Count; i++) { sel[i].X = _before[i].X + dx; sel[i].Y = _before[i].Y + dy; }
-        _changed = true;
     }
 
     private (float, float?) SnapAxis(float delta, float[] mine, IEnumerable<float> targets)
@@ -415,13 +423,13 @@ public sealed class CanvasView : FrameworkElement
         var s = Editor.Selected[0];
         float angle = (float)(Math.Atan2(p.Y - s.CenterY, p.X - s.CenterX) * 180 / Math.PI) + (s.FlipY ? -90 : 90);
         if (shift) angle = MathF.Round(angle / 15) * 15;
+        Changing();
         s.Rotation = (angle % 360 + 360) % 360;
-        _changed = true;
     }
 
     private void Resize(SKPoint p, bool shift)
     {
-        _changed = true;
+        Changing();
         p = SnapPoint(p);
         var sel = Editor.Selected;
         var (ux, uy) = Unit[_handle];

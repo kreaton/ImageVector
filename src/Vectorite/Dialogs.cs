@@ -5,6 +5,7 @@ using Vectorite.Core;
 
 namespace Vectorite;
 
+/// <summary>The small dialogs that ask for a drawing size or icon sizes.</summary>
 internal static class Dialogs
 {
     private static Window Frame(Window owner, string title, UIElement body, Func<bool> accept)

@@ -3,6 +3,7 @@ using SkiaSharp;
 
 namespace Vectorite.Core;
 
+/// <summary>Reads and writes colours as #RRGGBB or #RRGGBBAA.</summary>
 public static class Colors
 {
     public static bool TryParse(string? s, out SKColor color)

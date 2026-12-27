@@ -13,6 +13,7 @@ using SkiaSharp;
 
 namespace Vectorite;
 
+/// <summary>The main window: menu, tools, property panel, files, clipboard and shortcuts.</summary>
 public partial class MainWindow : Window // the layer list is in MainWindow.Layers.cs
 {
     private const string ClipboardFormat = "Vectorite.Shapes";
@@ -447,13 +448,14 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
 
     public void OpenFile(string path) => Run(() =>
     {
-        bool flattened = false;
+        bool flattened = false, links = false;
         if (Path.GetExtension(path).Equals(".svg", StringComparison.OrdinalIgnoreCase))
         {
             var doc = SvgFile.Read(File.ReadAllText(path));
             _path = doc.GradientsFlattened ? null : path; // saving must not replace the original's gradients
             _editor.Load(doc, saved: !doc.GradientsFlattened);
             flattened = doc.GradientsFlattened;
+            links = doc.LinksBlocked;
         }
         else
         {
@@ -464,7 +466,12 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         Canvas.Fit(); UpdateTitle();
         if (flattened)
             TellFlattened(new[] { Path.GetFileName(path) }, "\n\nIt opened as a new drawing, so saving will not overwrite the original file.");
+        if (links) TellLinks(new[] { Path.GetFileName(path) });
     });
+
+    private void TellLinks(IReadOnlyCollection<string> files) =>
+        MessageBox.Show(this, "These files link to pictures on the internet or in other files. Vectorite doesn't fetch those, so they are missing from the drawing:\n\n" +
+            string.Join("\n", files), "Vectorite", MessageBoxButton.OK, MessageBoxImage.Information);
 
     private void TellFlattened(IReadOnlyCollection<string> files, string more = "") =>
         MessageBox.Show(this, "Gradients were replaced by a single colour, so that the shapes stay editable, in:\n\n" +
@@ -540,24 +547,29 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
 
     private void PlaceAll(string[] files)
     {
-        var flattened = new List<string>();
+        List<string> flattened = new(), links = new();
         foreach (var file in files)
-            Run(() => { if (Place(file)) flattened.Add(Path.GetFileName(file)); });
+            Run(() =>
+            {
+                var source = Place(file);
+                if (source?.GradientsFlattened == true) flattened.Add(Path.GetFileName(file));
+                if (source?.LinksBlocked == true) links.Add(Path.GetFileName(file));
+            });
         if (flattened.Count > 0) TellFlattened(flattened);
+        if (links.Count > 0) TellLinks(links);
     }
 
-    /// <summary>Adds a file to the drawing; true if its gradients were replaced by a single colour.</summary>
-    private bool Place(string path)
+    /// <summary>Adds a file to the drawing. For an SVG, returns what was read, which tells what the import left out.</summary>
+    private Document? Place(string path)
     {
-        bool flattened = false;
+        Document? source = null;
         List<Shape> shapes;
         float w, h;
         if (Path.GetExtension(path).Equals(".svg", StringComparison.OrdinalIgnoreCase))
         {
-            var source = SvgFile.Read(File.ReadAllText(path));
+            source = SvgFile.Read(File.ReadAllText(path));
             (shapes, w, h) = (source.Shapes, source.Width, source.Height);
-            if (shapes.Count == 0) return false;
-            flattened = source.GradientsFlattened;
+            if (shapes.Count == 0) return source;
             var group = shapes.Count > 1 ? Guid.NewGuid().ToString("N") : null;
             shapes.ForEach(s => { s.Id = Guid.NewGuid().ToString("N"); s.GroupId = group; });
         }
@@ -574,7 +586,7 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
             s.X += (d.Width - w * k) / 2; s.Y += (d.Height - h * k) / 2;
         }
         _editor.Add(shapes.ToArray());
-        return flattened;
+        return source;
     }
 
     private void OnDrop(object sender, DragEventArgs e)

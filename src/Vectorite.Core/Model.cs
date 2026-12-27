@@ -1,9 +1,12 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SkiaSharp;
 
 namespace Vectorite.Core;
 
+/// <summary>What a shape is. Saved by name, so never rename a kind.</summary>
 public enum ShapeKind { Rectangle, Ellipse, Line, Triangle, Polygon, Star, Heart, Arrow, Path, Text, Image, Svg }
 
 /// <summary>One object on the canvas. X/Y/Width/Height is the unrotated box; rotation is about its centre.</summary>
@@ -28,6 +31,12 @@ public sealed class Shape
     public float GradientAngle { get; set; } = 90;
     public string? Stroke { get; set; }
     public float StrokeWidth { get; set; } = 4;
+    // Outlines drawn here are round and solid; imported ones keep the look they had.
+    public SKStrokeCap StrokeCap { get; set; } = SKStrokeCap.Round;
+    public SKStrokeJoin StrokeJoin { get; set; } = SKStrokeJoin.Round;
+    public float MiterLimit { get; set; } = 4;
+    public float[]? Dash { get; set; }          // lengths of dash, gap, dash, gap, ...; replaced, never changed in place
+    public float DashOffset { get; set; }
     public float Opacity { get; set; } = 1;
 
     public float CornerRadius { get; set; }
@@ -56,6 +65,11 @@ public sealed class Shape
 
     public Shape Clone() => (Shape)MemberwiseClone();
 
+    private static readonly PropertyInfo[] Stored = typeof(Shape).GetProperties().Where(p => p.CanWrite).ToArray();
+
+    /// <summary>True if everything that is saved is equal. Cheap for a clone's pictures, as it shares their text.</summary>
+    public bool SameAs(Shape other) => Stored.All(p => Equals(p.GetValue(this), p.GetValue(other)));
+
     [JsonIgnore]
     public string DisplayName => Name ?? (Kind == ShapeKind.Text
         ? "Text: " + (Text.Length > 18 ? Text[..Cut(Text, 18)] + "…" : Text).Replace('\n', ' ')
@@ -72,6 +86,7 @@ public sealed class Shape
     private static int Cut(string s, int n) => char.IsHighSurrogate(s[n - 1]) ? n - 1 : n;
 }
 
+/// <summary>A drawing: the canvas and its shapes, from the lowest to the topmost.</summary>
 public sealed class Document
 {
     public float Width { get; set; } = 512;
@@ -82,6 +97,9 @@ public sealed class Document
     /// <summary>Set by the SVG import when gradients were replaced by a single colour.</summary>
     [JsonIgnore] public bool GradientsFlattened { get; set; }
 
+    /// <summary>Set by the SVG import when the file links to pictures elsewhere, which are not fetched.</summary>
+    [JsonIgnore] public bool LinksBlocked { get; set; }
+
     private static readonly JsonSerializerOptions Options = new() { Converters = { new JsonStringEnumConverter() } };
 
     public Document Clone() => new()
@@ -89,6 +107,10 @@ public sealed class Document
         Width = Width, Height = Height, Background = Background,
         Shapes = Shapes.Select(s => s.Clone()).ToList()
     };
+
+    public bool SameAs(Document other) =>
+        Width == other.Width && Height == other.Height && Background == other.Background &&
+        Shapes.Count == other.Shapes.Count && Shapes.Zip(other.Shapes).All(x => x.First.SameAs(x.Second));
 
     /// <summary>
     /// Gives shapes that are new to the drawing their names: "Rectangle 1", "Rectangle 2" and so on. A copy whose

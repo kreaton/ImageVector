@@ -77,7 +77,9 @@ public static partial class SvgFile
         }
         string? stroke = null;
         if (s.StrokeWidth > 0 && Colors.TryParse(s.Stroke, out var sc))
-            stroke = $"{Paint("stroke", sc)} stroke-width=\"{N(s.StrokeWidth)}\" stroke-linejoin=\"round\" stroke-linecap=\"round\"";
+            stroke = $"{Paint("stroke", sc)} stroke-width=\"{N(s.StrokeWidth)}\" stroke-linejoin=\"{s.StrokeJoin.ToString().ToLowerInvariant()}\" stroke-linecap=\"{s.StrokeCap.ToString().ToLowerInvariant()}\"" +
+                     (s.StrokeJoin == SKStrokeJoin.Miter ? $" stroke-miterlimit=\"{N(s.MiterLimit)}\"" : "") +
+                     (s.Dash == null ? "" : $" stroke-dasharray=\"{string.Join(' ', s.Dash.Select(N))}\" stroke-dashoffset=\"{N(s.DashOffset)}\"");
 
         bool strokeFirst = s.Kind == ShapeKind.Text;
         if (stroke != null && strokeFirst)

@@ -4,10 +4,19 @@ using Svg.Skia;
 
 namespace Vectorite.Core;
 
+/// <summary>Draws documents with Skia, for the screen and every export alike.</summary>
 public static class Renderer
 {
     private static readonly Dictionary<string, object> Payloads = new();
     public static readonly SKSamplingOptions Sampling = new(SKCubicResampler.Mitchell);
+
+    // SVGs must not fetch anything: a drawing somebody sends you could otherwise report that you opened it.
+    static Renderer()
+    {
+        global::Svg.SvgDocument.ResolveExternalImages = global::Svg.ExternalType.None;
+        global::Svg.SvgDocument.ResolveExternalElements = global::Svg.ExternalType.None;
+        global::Svg.SvgDocument.ResolveExternalXmlEntites = global::Svg.ExternalType.None;
+    }
 
     public static void Draw(SKCanvas canvas, Document doc, bool background = true)
     {
@@ -102,10 +111,12 @@ public static class Renderer
             fill.Shader = SKShader.CreateLinearGradient(a, b, new[] { Colors.Parse(s.Fill), second }, null, SKShaderTileMode.Clamp);
         }
 
+        using var dash = s.Dash == null ? null : SKPathEffect.CreateDash(s.Dash, s.DashOffset);
         using var stroke = new SKPaint
         {
             IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = s.StrokeWidth,
-            Color = Colors.Parse(s.Stroke), StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round
+            Color = Colors.Parse(s.Stroke), StrokeJoin = s.StrokeJoin, StrokeCap = s.StrokeCap,
+            StrokeMiter = s.MiterLimit, PathEffect = dash
         };
         bool hasStroke = s.Stroke != null && s.StrokeWidth > 0;
 

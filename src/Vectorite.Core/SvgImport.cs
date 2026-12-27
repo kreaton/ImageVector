@@ -13,7 +13,8 @@ public static class SvgImport
 {
     private sealed class Unsupported : Exception { }
 
-    private sealed record Style(string Fill, string Stroke, float StrokeWidth, float FillOpacity, float StrokeOpacity, float Opacity, bool EvenOdd);
+    private sealed record Style(string Fill, string Stroke, float StrokeWidth, float FillOpacity, float StrokeOpacity, float Opacity, bool EvenOdd,
+        string Cap = "butt", string Join = "miter", float MiterLimit = 4, string Dash = "none", float DashOffset = 0, bool Visible = true);
 
     /// <summary>The file's gradients by id, and whether any shape used one.</summary>
     private sealed class Gradients
@@ -50,12 +51,16 @@ public static class SvgImport
             foreach (var g in root.Descendants().Where(IsGradient))
                 if ((string?)g.Attribute("id") is { } id) gradients.ById.TryAdd(id, g);
             foreach (var child in root.Elements()) Walk(child, m, style, null, doc, gradients);
+            CheckOpacity(root, doc.Shapes);
             doc.GradientsFlattened = gradients.Used;
         }
         catch (Exception e) when (e is Unsupported or FormatException)
         {
             doc.Shapes.Clear();
             doc.Shapes.Add(AsGraphic(svg, doc.Width, doc.Height));
+            doc.LinksBlocked = root.Descendants().Any(x => x.Name.LocalName is "image" or "feImage" or "use" &&
+                x.Attributes().Any(a => a.Name.LocalName == "href" && a.Value.Trim() is { Length: > 0 } link &&
+                    link[0] != '#' && !link.StartsWith("data:", StringComparison.OrdinalIgnoreCase)));
         }
         return doc;
     }
@@ -78,7 +83,9 @@ public static class SvgImport
         if (name is "title" or "desc" or "metadata" or "namedview") return;
         if (IsGradient(e)) return;
         if (name == "defs") { if (!e.Elements().All(IsGradient)) throw new Unsupported(); return; }
-        if (e.Attribute("clip-path") != null || e.Attribute("mask") != null || e.Attribute("filter") != null || e.Attribute("class") != null)
+        if (e.Attribute("class") != null) throw new Unsupported();
+        if (Props(e).GetValueOrDefault("display") == "none") return;
+        if (e.Attribute("clip-path") != null || e.Attribute("mask") != null || e.Attribute("filter") != null)
             throw new Unsupported();
 
         var style = Inherit(inherited, e);
@@ -87,7 +94,9 @@ public static class SvgImport
         if (name == "g")
         {
             group ??= Guid.NewGuid().ToString("N");
+            int first = doc.Shapes.Count;
             foreach (var child in e.Elements()) Walk(child, m, style, group, doc, gradients);
+            CheckOpacity(e, doc.Shapes.Skip(first).ToList());
             return;
         }
 
@@ -114,20 +123,50 @@ public static class SvgImport
                 break;
             default: throw new Unsupported();
         }
-        if (path.IsEmpty) return;
+        if (path.IsEmpty || !style.Visible) return;
         path.FillType = style.EvenOdd ? SKPathFillType.EvenOdd : SKPathFillType.Winding;
         using var moved = new SKPath { FillType = path.FillType };
         path.Transform(m, moved);
         moved.FillType = path.FillType;
 
+        float scale = (float)Math.Sqrt(Math.Abs(m.ScaleX * m.ScaleY - m.SkewX * m.SkewY));
         var shape = Geometry.FromPath(moved, new Shape
         {
             Fill = name == "line" ? null : Color(style.Fill, style.FillOpacity, gradients),
             Stroke = Color(style.Stroke, style.StrokeOpacity, gradients),
-            StrokeWidth = style.StrokeWidth * (float)Math.Sqrt(Math.Abs(m.ScaleX * m.ScaleY - m.SkewX * m.SkewY)),
+            StrokeWidth = style.StrokeWidth * scale,
+            StrokeCap = style.Cap switch { "round" => SKStrokeCap.Round, "square" => SKStrokeCap.Square, _ => SKStrokeCap.Butt },
+            StrokeJoin = style.Join switch { "round" => SKStrokeJoin.Round, "bevel" => SKStrokeJoin.Bevel, _ => SKStrokeJoin.Miter },
+            MiterLimit = style.MiterLimit, Dash = Dashes(style.Dash, scale), DashOffset = style.DashOffset * scale,
             Opacity = style.Opacity, GroupId = group
         });
         doc.Shapes.Add(shape);
+    }
+
+    /// <summary>
+    /// A see-through group is blended as a whole, while its shapes would be blended one by one here.
+    /// That only looks the same when they don't overlap.
+    /// </summary>
+    private static void CheckOpacity(XElement group, IReadOnlyList<Shape> shapes)
+    {
+        if (!Props(group).TryGetValue("opacity", out var text) || Length(text) is not < 1) return;
+        var boxes = shapes.Select(s =>
+        {
+            var box = Geometry.Bounds(s);
+            if (s.Stroke != null) box.Inflate(s.StrokeWidth, s.StrokeWidth);
+            return box;
+        }).ToList();
+        for (int i = 0; i < boxes.Count; i++)
+            for (int j = 0; j < i; j++)
+                if (boxes[i].IntersectsWith(boxes[j])) throw new Unsupported();
+    }
+
+    private static float[]? Dashes(string text, float scale)
+    {
+        if (text == "none") return null;
+        var lengths = Numbers(text.Replace("px", "")).Select(x => x * scale).ToArray();
+        if (lengths.Any(x => x < 0) || lengths.Sum() <= 0) return null; // SVG draws these solid
+        return lengths.Length % 2 == 0 ? lengths : [.. lengths, .. lengths];
     }
 
     private static bool IsGradient(XElement e) => e.Name.LocalName is "linearGradient" or "radialGradient";
@@ -153,7 +192,10 @@ public static class SvgImport
         return new Style(
             Get("fill", s.Fill), Get("stroke", s.Stroke), Num("stroke-width", s.StrokeWidth),
             Num("fill-opacity", s.FillOpacity), Num("stroke-opacity", s.StrokeOpacity),
-            s.Opacity * Num("opacity", 1), Get("fill-rule", s.EvenOdd ? "evenodd" : "nonzero") == "evenodd");
+            s.Opacity * Num("opacity", 1), Get("fill-rule", s.EvenOdd ? "evenodd" : "nonzero") == "evenodd",
+            Get("stroke-linecap", s.Cap), Get("stroke-linejoin", s.Join), Num("stroke-miterlimit", s.MiterLimit),
+            Get("stroke-dasharray", s.Dash), Num("stroke-dashoffset", s.DashOffset),
+            Get("visibility", s.Visible ? "visible" : "hidden") == "visible");
     }
 
     /// <summary>The colour standing in for a gradient: its first stop, or the first of the least transparent ones.</summary>

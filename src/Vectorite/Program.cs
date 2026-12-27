@@ -2,6 +2,7 @@ using Velopack;
 
 namespace Vectorite;
 
+/// <summary>The entry point: update hooks first, then the app, then a waiting update.</summary>
 internal static class Program
 {
     [STAThread]
