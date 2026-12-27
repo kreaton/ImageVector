@@ -1,14 +1,18 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Vectorite.Core;
 
-public enum ShapeKind { Rectangle, Ellipse, Line, Triangle, Polygon, Star, Heart, Path, Text, Image, Svg }
+public enum ShapeKind { Rectangle, Ellipse, Line, Triangle, Polygon, Star, Heart, Arrow, Path, Text, Image, Svg }
 
 /// <summary>One object on the canvas. X/Y/Width/Height is the unrotated box; rotation is about its centre.</summary>
 public sealed class Shape
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
+    /// <summary>The layer's name. Null for text that was never renamed, which shows its text instead.</summary>
+    public string? Name { get; set; }
     public ShapeKind Kind { get; set; }
     public float X { get; set; }
     public float Y { get; set; }
@@ -29,6 +33,8 @@ public sealed class Shape
     public float CornerRadius { get; set; }
     public int Sides { get; set; } = 6;         // polygon sides / star points
     public float InnerRatio { get; set; } = 0.5f;
+    public float ArrowHead { get; set; } = 0.9f;  // length of the arrow head, relative to the height
+    public float ArrowShaft { get; set; } = 0.4f; // thickness of the shaft, relative to the height
 
     public string Text { get; set; } = "";
     public string FontFamily { get; set; } = "Segoe UI";
@@ -51,10 +57,15 @@ public sealed class Shape
     public Shape Clone() => (Shape)MemberwiseClone();
 
     [JsonIgnore]
-    public string DisplayName => Kind switch
+    public string DisplayName => Name ?? (Kind == ShapeKind.Text
+        ? "Text: " + (Text.Length > 18 ? Text[..Cut(Text, 18)] + "…" : Text).Replace('\n', ' ')
+        : KindName);
+
+    [JsonIgnore]
+    public string KindName => Kind switch
     {
-        ShapeKind.Text => "Text: " + (Text.Length > 18 ? Text[..Cut(Text, 18)] + "…" : Text).Replace('\n', ' '),
         ShapeKind.Svg => "SVG graphic",
+        ShapeKind.Rectangle when CornerRadius > 0 => "Rounded rectangle",
         _ => Kind.ToString()
     };
 
@@ -78,6 +89,42 @@ public sealed class Document
         Width = Width, Height = Height, Background = Background,
         Shapes = Shapes.Select(s => s.Clone()).ToList()
     };
+
+    /// <summary>
+    /// Gives shapes that are new to the drawing their names: "Rectangle 1", "Rectangle 2" and so on. A copy whose
+    /// name is taken gets the next number. Text keeps showing its text until it is renamed.
+    /// </summary>
+    public void NameNew(IReadOnlyCollection<Shape> added)
+    {
+        var fresh = added.ToHashSet();
+        var taken = new HashSet<string>();
+        var highest = new Dictionary<string, int>();
+        void Use(string name)
+        {
+            taken.Add(name);
+            var (stem, number) = SplitName(name);
+            highest[stem] = Math.Max(highest.GetValueOrDefault(stem), number);
+        }
+        foreach (var s in Shapes) if (s.Name != null && !fresh.Contains(s)) Use(s.Name);
+        foreach (var s in added)
+        {
+            if (s.Name == null && s.Kind == ShapeKind.Text) continue;
+            if (s.Name == null || taken.Contains(s.Name))
+            {
+                var stem = s.Name == null ? s.KindName : SplitName(s.Name).Stem;
+                s.Name = $"{stem} {highest.GetValueOrDefault(stem) + 1}";
+            }
+            Use(s.Name);
+        }
+    }
+
+    // "Hull 3" is number 3 of "Hull"; a plain "Hull" counts as the first.
+    private static (string Stem, int Number) SplitName(string name)
+    {
+        int space = name.LastIndexOf(' ');
+        return space > 0 && int.TryParse(name.AsSpan(space + 1), NumberStyles.None, CultureInfo.InvariantCulture, out int n) && n < int.MaxValue
+            ? (name[..space], n) : (name, 1);
+    }
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
 

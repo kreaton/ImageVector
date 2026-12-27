@@ -32,6 +32,14 @@ public static class Geometry
                 p.CubicTo(w, h * .5f, w * .9f, h * .72f, w * .5f, h);
                 p.Close();
                 break;
+            case ShapeKind.Arrow:   // points right; rotate or flip it for other directions
+                float neck = w - Math.Clamp(h * s.ArrowHead, 0, w), half = h * Math.Clamp(s.ArrowShaft, 0, 1) / 2;
+                p.AddPoly(new SKPoint[]
+                {
+                    new(0, h / 2 - half), new(neck, h / 2 - half), new(neck, 0), new(w, h / 2),
+                    new(neck, h), new(neck, h / 2 + half), new(0, h / 2 + half)
+                });
+                break;
             case ShapeKind.Path:
                 p.Dispose();
                 p = SKPath.ParseSvgPathData(s.PathData) ?? new SKPath();
@@ -113,6 +121,7 @@ public static class Geometry
         var s = style.Clone();
         s.Id = Guid.NewGuid().ToString("N");
         s.Kind = ShapeKind.Path;
+        s.Name = null;
         s.X = b.Left; s.Y = b.Top; s.Width = b.Width; s.Height = b.Height;
         s.PathWidth = b.Width; s.PathHeight = b.Height;
         s.PathData = local.ToSvgPathData();

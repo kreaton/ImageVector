@@ -146,32 +146,9 @@
 
     <DockPanel x:Name="WindowRoot" Background="White">
         <!-- Title bar: app icon, the menu and the tools on the blue bar, the file name in the room left to drag the window, window buttons -->
-        <Grid x:Name="TitleBar" DockPanel.Dock="Top" Height="40" Background="{StaticResource TitleBarBrush}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Border Width="22" Height="22" Margin="10,0,6,0" CornerRadius="5" Background="White" VerticalAlignment="Center">
-                <Image x:Name="TitleIcon" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality" />
-            </Border>
-            <Menu x:Name="MainMenu" Grid.Column="1" Background="Transparent" VerticalAlignment="Center"
-                  ItemContainerStyle="{StaticResource TitleMenuItem}" WindowChrome.IsHitTestVisibleInChrome="True" />
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Rectangle Style="{StaticResource TitleSeparator}" />
-                <StackPanel x:Name="Bar" Orientation="Horizontal" VerticalAlignment="Center" />
-            </StackPanel>
-            <TextBlock Grid.Column="3" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
-                       Foreground="#E6FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12,0"
-                       TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
-            <Button Grid.Column="4" Style="{StaticResource TitleButton}" ToolTip="About Vectorite (F1)" Margin="0,0,6,0"
-                    AutomationProperties.Name="About Vectorite" Click="About_Click">
-                <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE946;" />
-            </Button>
-            <StackPanel Grid.Column="5" Orientation="Horizontal">
+        <DockPanel x:Name="TitleBar" DockPanel.Dock="Top" Height="40" Background="{StaticResource TitleBarBrush}">
+            <!-- Docked first, so that in a narrow window the tools are cut off rather than these -->
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click"
                         ToolTip="Minimize" AutomationProperties.Name="Minimize" />
                 <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click"
@@ -179,7 +156,23 @@
                 <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" Click="CloseWindow_Click"
                         ToolTip="Close" AutomationProperties.Name="Close" />
             </StackPanel>
-        </Grid>
+            <Button DockPanel.Dock="Right" Style="{StaticResource TitleButton}" ToolTip="About Vectorite (F1)" Margin="0,0,6,0"
+                    AutomationProperties.Name="About Vectorite" Click="About_Click">
+                <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE946;" />
+            </Button>
+            <Border Width="22" Height="22" Margin="10,0,6,0" CornerRadius="5" Background="White" VerticalAlignment="Center">
+                <Image x:Name="TitleIcon" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality" />
+            </Border>
+            <Menu x:Name="MainMenu" Background="Transparent" VerticalAlignment="Center"
+                  ItemContainerStyle="{StaticResource TitleMenuItem}" WindowChrome.IsHitTestVisibleInChrome="True" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Rectangle Style="{StaticResource TitleSeparator}" />
+                <StackPanel x:Name="Bar" Orientation="Horizontal" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                       Foreground="#E6FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12,0"
+                       TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
+        </DockPanel>
 
         <StatusBar DockPanel.Dock="Bottom"><TextBlock x:Name="Status"/></StatusBar>
         <StackPanel x:Name="ToolPanel" DockPanel.Dock="Left" Width="92" Background="#F3F4F6"/>
@@ -188,8 +181,16 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Props" Margin="8"/></ScrollViewer>
             <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch"/>
             <DockPanel Grid.Row="2">
-                <TextBlock DockPanel.Dock="Top" Text="Layers (top first)" FontWeight="Bold" Margin="8,4"/>
-                <ListBox x:Name="Layers" SelectionMode="Extended"/>
+                <DockPanel DockPanel.Dock="Top" Margin="8,2,4,2">
+                    <StackPanel x:Name="LayerButtons" DockPanel.Dock="Right" Orientation="Horizontal"/>
+                    <TextBlock Text="Layers (top first)" FontWeight="Bold" VerticalAlignment="Center"
+                               ToolTip="Drag a layer to move it up or down. Double-click it, or press F2, to rename it."/>
+                </DockPanel>
+                <Grid>
+                    <ListBox x:Name="Layers" SelectionMode="Extended" AllowDrop="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                    <!-- Shows where a dragged layer will land -->
+                    <Border x:Name="DropLine" Height="2" Background="#2563EB" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed"/>
+                </Grid>
             </DockPanel>
         </Grid>
         <local:CanvasView x:Name="Canvas"/>

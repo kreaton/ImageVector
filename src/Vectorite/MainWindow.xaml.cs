@@ -13,15 +13,15 @@ using SkiaSharp;
 
 namespace Vectorite;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window // the layer list is in MainWindow.Layers.cs
 {
     private const string ClipboardFormat = "Vectorite.Shapes";
     private readonly Editor _editor = new();
     private readonly Dictionary<Tool, ToggleButton> _tools = new();
     private string? _path;
-    private bool _syncingLayers;
     private EmojiWindow? _emoji;
-    private TextBox? _textBox;
+    private IconPreviewWindow? _preview;
+    private TextBox? _textBox, _nameBox;
     // Style given to new shapes; follows the last colours you picked.
     private readonly Shape _style = new();
 
@@ -38,7 +38,7 @@ public partial class MainWindow : Window
         _editor.SelectionChanged += () => { BuildProperties(); SyncLayerSelection(); Canvas.InvalidateVisual(); UpdateStatus(); };
         BuildMenu();
         BuildTools();
-        Layers.SelectionChanged += LayersSelected;
+        BuildLayers();
         Drop += OnDrop;
         PreviewKeyDown += OnKey;
         StateChanged += OnWindowStateChanged;
@@ -81,8 +81,9 @@ public partial class MainWindow : Window
             Item("_Duplicate", Duplicate, "Ctrl+D"), Item("De_lete", _editor.Delete, "Del"), Item("Select _all", SelectAll, "Ctrl+A"), Line(),
             Item("Copy canvas as PNG", CopyPng)));
         MainMenu.Items.Add(Menu("_Arrange",
-            Item("Bring to front", () => _editor.Reorder(2), "Ctrl+Shift+]"), Item("Bring forward", () => _editor.Reorder(1), "Ctrl+]"),
-            Item("Send backward", () => _editor.Reorder(-1), "Ctrl+["), Item("Send to back", () => _editor.Reorder(-2), "Ctrl+Shift+["), Line(),
+            Item("Bring to front", () => _editor.Reorder(2), "Ctrl+Shift+PgUp"), Item("Bring forward", () => _editor.Reorder(1), "Ctrl+PgUp"),
+            Item("Send backward", () => _editor.Reorder(-1), "Ctrl+PgDn"), Item("Send to back", () => _editor.Reorder(-2), "Ctrl+Shift+PgDn"), Line(),
+            Item("Rename…", RenameLayer, "F2"), Line(),
             Item("Group", () => _editor.Group(true), "Ctrl+G"), Item("Ungroup", () => _editor.Group(false), "Ctrl+Shift+G"), Line(),
             Item("Flip horizontal", () => Change(s => s.FlipX = !s.FlipX)), Item("Flip vertical", () => Change(s => s.FlipY = !s.FlipY))));
         MainMenu.Items.Add(Menu("_Combine",
@@ -90,7 +91,7 @@ public partial class MainWindow : Window
             Item("Intersect", () => Combine(SKPathOp.Intersect)), Item("Exclude overlap", () => Combine(SKPathOp.Xor))));
         MainMenu.Items.Add(Menu("_View",
             Item("Zoom in", () => Canvas.ZoomBy(1.25f), "Ctrl++"), Item("Zoom out", () => Canvas.ZoomBy(.8f), "Ctrl+-"),
-            Item("Fit to window", Canvas.Fit, "Ctrl+0"), Line(), grid, snap));
+            Item("Fit to window", Canvas.Fit, "Ctrl+0"), Line(), Item("_Icon preview", ShowPreview), Line(), grid, snap));
         MainMenu.Items.Add(Menu("_Help", Item("_About Vectorite", ShowAbout, "F1")));
 
         // The tools on the title bar: white icons, a word where an icon alone would be unclear.
@@ -111,6 +112,7 @@ public partial class MainWindow : Window
         Bar_("\uE74E", null, "Save SVG (Ctrl+S)", () => Save(false));
         Bar_("\uE91B", "PNG", "Export PNG (Ctrl+E)", ExportPng);
         Bar_("\uECAA", "ICO", "Export icon (.ico)", ExportIco);
+        Bar_("\uE890", "Preview", "Preview the icon at its real sizes", ShowPreview);
         Separator_();
         Bar_("\uE7A7", null, "Undo (Ctrl+Z)", _editor.Undo);
         Bar_("\uE7A6", null, "Redo (Ctrl+Y)", _editor.Redo);
@@ -168,10 +170,10 @@ public partial class MainWindow : Window
     {
         foreach (var (tool, label, tip) in new[]
         {
-            (Tool.Select, "➤ Select", "V"), (Tool.Rectangle, "▭ Rect", "R"), (Tool.Rounded, "▢ Rounded", "U"),
+            (Tool.Select, "➤ Select", "V"), (Tool.Rectangle, "▭ Rectangle", "R"), (Tool.Rounded, "▢ Rounded", "U"),
             (Tool.Ellipse, "◯ Ellipse", "E"), (Tool.Line, "╱ Line", "L"), (Tool.Triangle, "△ Triangle", ""),
             (Tool.Polygon, "⬡ Polygon", ""), (Tool.Star, "☆ Star", "S"), (Tool.Heart, "♡ Heart", ""),
-            (Tool.Text, "T Text", "T"), (Tool.Pen, "✒ Pen", "P: click for corners, drag for curves, Enter to finish")
+            (Tool.Arrow, "⇨ Arrow", "A: drag from the tail to the tip"), (Tool.Text, "T Text", "T"), (Tool.Pen, "✒ Pen", "P: click for corners, drag for curves, Enter to finish")
         })
         {
             var b = new ToggleButton { Content = label, Margin = new Thickness(4, 3, 4, 0), Padding = new Thickness(4), HorizontalContentAlignment = HorizontalAlignment.Left, ToolTip = tip.Length > 0 ? tip : null, IsChecked = tool == Tool.Select };
@@ -194,6 +196,14 @@ public partial class MainWindow : Window
         _emoji.Picked += text => Run(() => InsertEmoji(text));
         _emoji.Closed += (_, _) => _emoji = null;
         _emoji.Show();
+    }
+
+    private void ShowPreview()
+    {
+        if (_preview != null) { _preview.Activate(); return; }
+        _preview = new IconPreviewWindow(_editor) { Owner = this };
+        _preview.Closed += (_, _) => _preview = null;
+        _preview.Show();
     }
 
     private void InsertEmoji(string text)
@@ -283,7 +293,7 @@ public partial class MainWindow : Window
     private void BuildProperties()
     {
         Props.Children.Clear();
-        _textBox = null;
+        _textBox = _nameBox = null;
         var sel = _editor.Selected;
         var doc = _editor.Doc;
         if (sel.Count == 0)
@@ -306,7 +316,14 @@ public partial class MainWindow : Window
 
         var s = sel[0];
         void All(Action<Shape> change) { foreach (var x in _editor.Selected) change(x); }
-        Header(sel.Count > 1 ? $"{sel.Count} objects" : s.Kind == ShapeKind.Text ? "Text" : s.DisplayName);
+        Header(sel.Count > 1 ? $"{sel.Count} objects" : s.KindName);
+        if (sel.Count == 1)
+        {
+            var name = _nameBox = new TextBox { Text = s.DisplayName };
+            name.LostKeyboardFocus += (_, _) => Rename(s.Id, name.Text);
+            name.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Canvas.Focus(); e.Handled = true; } };
+            Row("Name", name);
+        }
 
         if (sel.Count == 1 && s.Kind == ShapeKind.Text)
         {
@@ -319,6 +336,7 @@ public partial class MainWindow : Window
                 if (current == null) return;
                 if (first) { _editor.Checkpoint(); first = false; }
                 Relayout(current, t => t.Text = text.Text);
+                if (_nameBox != null) _nameBox.Text = current.DisplayName; // unnamed text is listed by its text
                 _editor.NotifyChanged();
             };
             _textBox = text;
@@ -356,6 +374,11 @@ public partial class MainWindow : Window
             if (s.Kind == ShapeKind.Rectangle) Number("Corner", s.CornerRadius, v => _editor.Selected[0].CornerRadius = v, 0, 10000);
             if (s.Kind is ShapeKind.Polygon or ShapeKind.Star) Number(s.Kind == ShapeKind.Star ? "Points" : "Sides", s.Sides, v => _editor.Selected[0].Sides = (int)v, 3, 60);
             if (s.Kind == ShapeKind.Star) Number("Depth %", (1 - s.InnerRatio) * 100, v => _editor.Selected[0].InnerRatio = 1 - v / 100, 0, 95);
+            if (s.Kind == ShapeKind.Arrow)
+            {
+                Number("Head %", s.ArrowHead * 100, v => _editor.Selected[0].ArrowHead = v / 100, 0, 1000);
+                Number("Shaft %", s.ArrowShaft * 100, v => _editor.Selected[0].ArrowShaft = v / 100, 1, 100);
+            }
             Header("Position");
             Number("X", s.X, v => _editor.Selected[0].X = v);
             Number("Y", s.Y, v => _editor.Selected[0].Y = v);
@@ -376,33 +399,7 @@ public partial class MainWindow : Window
         s.Width = after.Width * kx; s.Height = after.Height * ky;
     }
 
-    // ---------- layers, status, title ----------
-
-    private void RefreshLayers()
-    {
-        _syncingLayers = true;
-        Layers.Items.Clear();
-        foreach (var s in Enumerable.Reverse(_editor.Doc.Shapes))
-            Layers.Items.Add(new ListBoxItem { Content = (s.GroupId != null ? "⧉ " : "") + s.DisplayName, Tag = s.Id, IsSelected = _editor.IsSelected(s) });
-        _syncingLayers = false;
-    }
-
-    private void SyncLayerSelection()
-    {
-        _syncingLayers = true;
-        var ids = _editor.Selected.Select(s => s.Id).ToHashSet();
-        foreach (ListBoxItem item in Layers.Items) item.IsSelected = ids.Contains((string)item.Tag);
-        _syncingLayers = false;
-    }
-
-    private void LayersSelected(object sender, SelectionChangedEventArgs e)
-    {
-        if (_syncingLayers) return;
-        var ids = Layers.SelectedItems.Cast<ListBoxItem>().Select(i => (string)i.Tag).ToHashSet();
-        var shapes = _editor.Doc.Shapes.Where(s => ids.Contains(s.Id)).ToArray();
-        // Picking a single row selects just that object, even inside a group.
-        if (shapes.Length == 1) _editor.SelectOnly(shapes[0]); else _editor.Select(shapes);
-    }
+    // ---------- status, title ----------
 
     private void UpdateStatus()
     {
@@ -651,8 +648,8 @@ public partial class MainWindow : Window
                 Key.Z => shift ? _editor.Redo : _editor.Undo, Key.Y => _editor.Redo,
                 Key.C => Copy, Key.V => Paste, Key.X => () => { Copy(); _editor.Delete(); },
                 Key.D => Duplicate, Key.A => SelectAll, Key.G => () => _editor.Group(!shift),
-                Key.OemCloseBrackets => () => _editor.Reorder(shift ? 2 : 1),
-                Key.OemOpenBrackets => () => _editor.Reorder(shift ? -2 : -1),
+                Key.PageUp or Key.OemCloseBrackets => () => _editor.Reorder(shift ? 2 : 1),
+                Key.PageDown or Key.OemOpenBrackets => () => _editor.Reorder(shift ? -2 : -1),
                 Key.OemPlus or Key.Add => () => Canvas.ZoomBy(1.25f),
                 Key.OemMinus or Key.Subtract => () => Canvas.ZoomBy(.8f),
                 Key.D0 or Key.NumPad0 => Canvas.Fit,
@@ -664,7 +661,7 @@ public partial class MainWindow : Window
             float step = shift ? 10 : 1;
             action = e.Key switch
             {
-                Key.F1 => ShowAbout,
+                Key.F1 => ShowAbout, Key.F2 => RenameLayer,
                 Key.Delete or Key.Back => _editor.Delete,
                 Key.Enter when Canvas.Drawing => () => Canvas.FinishPen(false),
                 Key.Escape => () => { if (Canvas.Drawing) Canvas.CancelPen(); else { Canvas.Tool = Tool.Select; _editor.Select(); } },
@@ -673,6 +670,7 @@ public partial class MainWindow : Window
                 Key.V => () => Canvas.Tool = Tool.Select, Key.R => () => Canvas.Tool = Tool.Rectangle,
                 Key.U => () => Canvas.Tool = Tool.Rounded, Key.E => () => Canvas.Tool = Tool.Ellipse,
                 Key.L => () => Canvas.Tool = Tool.Line, Key.S => () => Canvas.Tool = Tool.Star,
+                Key.A => () => Canvas.Tool = Tool.Arrow,
                 Key.T => () => Canvas.Tool = Tool.Text, Key.P => () => Canvas.Tool = Tool.Pen,
                 _ => null
             };

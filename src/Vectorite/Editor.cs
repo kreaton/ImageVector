@@ -20,6 +20,7 @@ public sealed class Editor
 
     public void Load(Document doc, bool saved = true)
     {
+        doc.NameNew(doc.Shapes.Where(s => s.Name == null).ToList()); // files from before layers had names
         Doc = doc;
         _undo.Clear(); _redo.Clear(); _selection.Clear();
         _saved = saved ? doc.ToJson() : "";
@@ -73,7 +74,7 @@ public sealed class Editor
 
     public void Add(params Shape[] shapes)
     {
-        Apply(() => Doc.Shapes.AddRange(shapes));
+        Apply(() => { Doc.NameNew(shapes); Doc.Shapes.AddRange(shapes); });
         Select(shapes);
     }
 
@@ -125,18 +126,45 @@ public sealed class Editor
     {
         var sel = Selected;
         if (sel.Count == 0) return;
+        var list = Doc.Shapes.ToList();
+        if (Math.Abs(to) == 2)
+        {
+            list.RemoveAll(sel.Contains);
+            list.InsertRange(to > 0 ? list.Count : 0, sel);
+        }
+        else if (to > 0)
+            for (int i = list.Count - 2; i >= 0; i--) { if (sel.Contains(list[i]) && !sel.Contains(list[i + 1])) (list[i], list[i + 1]) = (list[i + 1], list[i]); }
+        else
+            for (int i = 1; i < list.Count; i++) { if (sel.Contains(list[i]) && !sel.Contains(list[i - 1])) (list[i], list[i - 1]) = (list[i - 1], list[i]); }
+        SetOrder(list);
+    }
+
+    /// <summary>Moves the selection so it lies just above the <paramref name="below"/> lowest objects.</summary>
+    public void MoveTo(int below)
+    {
+        var sel = Selected;
+        var list = Doc.Shapes.ToList();
+        int at = list.Take(below).Count(s => !IsSelected(s));
+        list.RemoveAll(IsSelected);
+        list.InsertRange(at, sel);
+        SetOrder(list);
+    }
+
+    private void SetOrder(List<Shape> order)
+    {
+        if (!order.SequenceEqual(Doc.Shapes)) Apply(() => Doc.Shapes = order);
+    }
+
+    /// <summary>Renames an object; an empty name gives it its default name back.</summary>
+    public void Rename(string id, string name)
+    {
+        name = name.Trim();
+        var s = Doc.Shapes.FirstOrDefault(x => x.Id == id);
+        if (s == null || name == s.DisplayName) return;
         Apply(() =>
         {
-            var list = Doc.Shapes;
-            if (Math.Abs(to) == 2)
-            {
-                list.RemoveAll(sel.Contains);
-                list.InsertRange(to > 0 ? list.Count : 0, sel);
-            }
-            else if (to > 0)
-                for (int i = list.Count - 2; i >= 0; i--) { if (sel.Contains(list[i]) && !sel.Contains(list[i + 1])) (list[i], list[i + 1]) = (list[i + 1], list[i]); }
-            else
-                for (int i = 1; i < list.Count; i++) { if (sel.Contains(list[i]) && !sel.Contains(list[i - 1])) (list[i], list[i - 1]) = (list[i - 1], list[i]); }
+            s.Name = name.Length > 0 ? name : null;
+            if (s.Name == null) Doc.NameNew([s]);
         });
     }
 
@@ -171,6 +199,7 @@ public sealed class Editor
             int at = Doc.Shapes.IndexOf(sel[0]);
             Doc.Shapes.Insert(at, result);
             Doc.Shapes.RemoveAll(sel.Contains);
+            Doc.NameNew([result]);
         });
         Select(result);
         return true;

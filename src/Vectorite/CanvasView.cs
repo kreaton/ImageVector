@@ -7,7 +7,7 @@ using SkiaSharp;
 
 namespace Vectorite;
 
-public enum Tool { Select, Rectangle, Rounded, Ellipse, Line, Triangle, Polygon, Star, Heart, Text, Pen }
+public enum Tool { Select, Rectangle, Rounded, Ellipse, Line, Triangle, Polygon, Star, Heart, Arrow, Text, Pen }
 
 /// <summary>The drawing surface: renders with Skia and handles selecting, moving, resizing and drawing.</summary>
 public sealed class CanvasView : FrameworkElement
@@ -244,7 +244,7 @@ public sealed class CanvasView : FrameworkElement
             {
                 Tool.Rounded => ShapeKind.Rectangle, Tool.Ellipse => ShapeKind.Ellipse, Tool.Line => ShapeKind.Line,
                 Tool.Triangle => ShapeKind.Triangle, Tool.Polygon => ShapeKind.Polygon, Tool.Star => ShapeKind.Star,
-                Tool.Heart => ShapeKind.Heart, _ => ShapeKind.Rectangle
+                Tool.Heart => ShapeKind.Heart, Tool.Arrow => ShapeKind.Arrow, _ => ShapeKind.Rectangle
             };
             if (Tool == Tool.Star) _creating.Sides = 5;
             if (Tool == Tool.Line) { _creating.Fill = null; _creating.Stroke ??= "#111827"; }
@@ -315,7 +315,9 @@ public sealed class CanvasView : FrameworkElement
             _creating = null;
             if (s.Width < 2 / Zoom && s.Height < 2 / Zoom)
             {   // a plain click makes a default-sized shape
-                s.Width = Editor.Doc.Width / 4; s.Height = s.Kind == ShapeKind.Line ? 0 : Editor.Doc.Height / 4;
+                s.Width = Editor.Doc.Width / 4; s.Height = s.Kind switch { ShapeKind.Line => 0, ShapeKind.Arrow => s.Width / 2, _ => Editor.Doc.Height / 4 };
+                s.Rotation = 0;
+                if (Tool == Tool.Rounded) s.CornerRadius = Math.Min(s.Width, s.Height) * .2f;
                 s.X = _start.X - s.Width / 2; s.Y = _start.Y - s.Height / 2;
             }
             Editor.Add(s);
@@ -350,6 +352,16 @@ public sealed class CanvasView : FrameworkElement
     {
         var s = _creating!;
         float dx = p.X - _start.X, dy = p.Y - _start.Y;
+        if (s.Kind == ShapeKind.Arrow)
+        {   // drawn from its tail to its tip, in any direction
+            float angle = (float)(Math.Atan2(dy, dx) * 180 / Math.PI);
+            if (shift) angle = MathF.Round(angle / 15) * 15;
+            s.Width = MathF.Sqrt(dx * dx + dy * dy); s.Height = s.Width / 2;
+            s.Rotation = (angle + 360) % 360;
+            var middle = SKMatrix.CreateRotationDegrees(angle).MapPoint(s.Width / 2, 0);
+            s.X = _start.X + middle.X - s.Width / 2; s.Y = _start.Y + middle.Y - s.Height / 2;
+            return;
+        }
         if (shift)
         {
             if (s.Kind == ShapeKind.Line) { if (Math.Abs(dx) > Math.Abs(dy) * 2) dy = 0; else if (Math.Abs(dy) > Math.Abs(dx) * 2) dx = 0; else dy = Math.Sign(dy) * Math.Abs(dx); }
