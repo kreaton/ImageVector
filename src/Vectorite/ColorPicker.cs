@@ -8,7 +8,7 @@ using SkiaSharp;
 
 namespace Vectorite;
 
-/// <summary>A colour swatch button with a drop-down: palette, hue/saturation/brightness/alpha and hex.</summary>
+/// <summary>A colour swatch button with a drop-down: palette, screen eyedropper, hue/saturation/brightness/alpha and hex.</summary>
 public sealed class ColorPicker : Button
 {
     private static readonly string[] Swatches =
@@ -79,6 +79,13 @@ public sealed class ColorPicker : Button
             grid.Children.Add(b);
         }
         panel.Children.Add(grid);
+        var drop = new StackPanel { Orientation = Orientation.Horizontal };
+        drop.Children.Add(new TextBlock { Text = "\uEF3C", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), VerticalAlignment = VerticalAlignment.Center });
+        drop.Children.Add(new TextBlock { Text = "Pick from screen", Margin = new Thickness(6, 0, 0, 0) });
+        var eyedropper = new Button { Content = drop, Margin = new Thickness(1, 4, 1, 0), ToolTip = "Click any colour on the screen. Arrow keys move one pixel, Esc cancels." };
+        AutomationProperties.SetName(eyedropper, "Pick from screen");
+        eyedropper.Click += (_, _) => PickFromScreen();
+        panel.Children.Add(eyedropper);
         string[] names = { "Hue", "Saturation", "Brightness", "Opacity" };
         for (int i = 0; i < 4; i++)
         {
@@ -107,6 +114,12 @@ public sealed class ColorPicker : Button
         _popup.Placement = PlacementMode.Left;
         Load();
         _popup.IsOpen = true;
+    }
+
+    private async void PickFromScreen()
+    {
+        _popup.IsOpen = false;
+        if (await ScreenColorPicker.PickAsync(Window.GetWindow(this)) is { } hex) Commit(hex);
     }
 
     private void Load()

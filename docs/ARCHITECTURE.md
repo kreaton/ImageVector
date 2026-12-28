@@ -71,6 +71,7 @@ This document is for developers. It describes the design, the components and eve
 | `Tool` | `CanvasView.cs` | The tools in the tool panel |
 | `CanvasView` | `CanvasView.cs` | The drawing surface: zoom and pan, drawing new shapes, the pen, moving, resizing, rotating, snapping |
 | `ColorPicker` | `ColorPicker.cs` | A colour button with a palette, sliders and hex |
+| `ScreenColorPicker` | `ScreenColorPicker.cs` | The eyedropper: covers all monitors with a still picture of the screen and returns the colour that was clicked |
 | `Dialogs` | `Dialogs.cs` | Asks for a size (new drawing, canvas, PNG export) or for icon sizes |
 | `EmojiWindow` | `EmojiWindow.cs` | The emoji picker; stays open so you can insert several |
 | `IconPreviewWindow` | `IconPreviewWindow.cs` | The drawing at every icon size, on light and dark, following your changes |
