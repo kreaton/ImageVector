@@ -44,6 +44,7 @@ public sealed class EmojiWindow : Window
         };
 
         var custom = new TextBox { Width = 220, ToolTip = "Press Win + . here for every emoji" };
+        System.Windows.Automation.AutomationProperties.SetName(custom, "Any other emoji");
         var insert = new Button { Content = "Insert typed" };
         insert.Click += (_, _) => { if (custom.Text.Length > 0) Picked?.Invoke(custom.Text); };
         var bottom = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6) };
@@ -68,6 +69,7 @@ public sealed class EmojiWindow : Window
                 Width = 42, Height = 42, Padding = new Thickness(4), ToolTip = emoji,
                 Content = new Image { Source = Thumbnail(emoji) }
             };
+            System.Windows.Automation.AutomationProperties.SetName(button, emoji);
             button.Click += (_, _) => Picked?.Invoke(emoji);
             wrap.Children.Add(button);
         }

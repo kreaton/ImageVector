@@ -16,6 +16,8 @@ public sealed class Editor
     public List<Shape> Selected => Doc.Shapes.Where(s => _selection.Contains(s.Id)).ToList();
     public bool IsSelected(Shape s) => _selection.Contains(s.Id);
     public bool Dirty => _saved == null || !Doc.SameAs(_saved);
+    public bool CanUndo => _undo.Count > 0;
+    public bool CanRedo => _redo.Count > 0;
     public void MarkSaved() => _saved = Doc.Clone();
 
     public void Load(Document doc, bool saved = true)

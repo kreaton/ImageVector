@@ -55,10 +55,14 @@ public partial class MainWindow
             foreach (var s in shapes) Layers.Items.Add(new ListBoxItem { Tag = s.Id, IsSelected = _editor.IsSelected(s) });
         }
         for (int i = 0; i < shapes.Count; i++)
-            ((ListBoxItem)Layers.Items[i]).Content = new TextBlock
+        {
+            var item = (ListBoxItem)Layers.Items[i];
+            item.Content = new TextBlock
             {
                 Text = (shapes[i].GroupId != null ? "⧉ " : "") + shapes[i].DisplayName, TextTrimming = TextTrimming.CharacterEllipsis
             };
+            System.Windows.Automation.AutomationProperties.SetName(item, shapes[i].DisplayName + (shapes[i].GroupId != null ? ", grouped" : ""));
+        }
         _syncingLayers = false;
         if (rebuild && Layers.SelectedItem != null) Layers.ScrollIntoView(Layers.SelectedItem);
     }
@@ -98,7 +102,8 @@ public partial class MainWindow
         var shape = selected[0];
         var item = Layers.Items.Cast<ListBoxItem>().First(i => (string)i.Tag == shape.Id);
         var label = item.Content;
-        var box = new TextBox { Text = shape.DisplayName, MinWidth = 180 };
+        var box = new TextBox { Text = shape.DisplayName, MinWidth = 180, Margin = new Thickness(0) };
+        System.Windows.Automation.AutomationProperties.SetName(box, "Layer name");
         bool done = false;
         void Finish(bool keep)
         {

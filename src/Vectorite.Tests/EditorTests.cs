@@ -51,6 +51,22 @@ public class EditorTests
     });
 
     [Fact]
+    public void Undo_and_redo_are_offered_only_when_there_is_something_to_do()
+    {
+        var editor = WithShape(out var shape);
+        void Expect(bool undo, bool redo) => Assert.Equal((undo, redo), (editor.CanUndo, editor.CanRedo));
+        Expect(false, false);
+        editor.Apply(() => shape.X = 99);
+        Expect(true, false);
+        editor.Undo();
+        Expect(false, true);
+        editor.Redo();
+        Expect(true, false);
+        editor.Load(new Document());
+        Expect(false, false);
+    }
+
+    [Fact]
     public void Dirty_follows_changes_undo_and_saving()
     {
         var editor = WithShape(out var shape);

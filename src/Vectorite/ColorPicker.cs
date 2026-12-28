@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -17,7 +18,7 @@ public sealed class ColorPicker : Button
         "#0891B2","#0EA5E9","#2563EB","#4F46E5","#7C3AED","#C026D3","#DB2777","#E11D48"
     };
 
-    private readonly Border _chip = new() { Width = 36, Height = 16, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
+    private readonly Border _chip = new() { Width = 36, Height = 16, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(2) };
     private readonly TextBlock _label = new() { Margin = new Thickness(6, 0, 0, 0), MinWidth = 70 };
     private readonly Popup _popup = new() { StaysOpen = false, AllowsTransparency = true };
     private readonly Slider[] _sliders = new Slider[4];
@@ -27,6 +28,12 @@ public sealed class ColorPicker : Button
 
     /// <summary>Raised when the user picks a colour (null = none).</summary>
     public event Action<string?>? Picked;
+    /// <summary>What the colour is for. Screen readers say it together with the colour.</summary>
+    public string Label { get => _name; set { _name = value; Describe(); } }
+    private string _name = "Colour";
+
+    private void Describe() => AutomationProperties.SetName(this, $"{_name}, {_value ?? "none"}");
+
     public bool AllowNone { get; set; } = true;
 
     public string? Value
@@ -37,6 +44,7 @@ public sealed class ColorPicker : Button
             _value = value;
             _chip.Background = value == null ? Brushes.Transparent : Brush(value);
             _label.Text = value ?? "None";
+            Describe();
         }
     }
 
@@ -48,6 +56,9 @@ public sealed class ColorPicker : Button
         Content = content;
         HorizontalContentAlignment = HorizontalAlignment.Left;
         Click += (_, _) => Open();
+        SetResourceReference(StyleProperty, typeof(Button)); // a subclass doesn't get the shared button style by itself
+        AutomationProperties.SetName(_hex, "Hex colour");
+        Describe();
     }
 
     private static SolidColorBrush Brush(string hex)
@@ -63,6 +74,7 @@ public sealed class ColorPicker : Button
         foreach (var hex in Swatches)
         {
             var b = new Button { Background = Brush(hex), Height = 24, Margin = new Thickness(1), ToolTip = hex };
+            AutomationProperties.SetName(b, hex);
             b.Click += (_, _) => { Commit(hex); _popup.IsOpen = false; };
             grid.Children.Add(b);
         }
@@ -72,6 +84,7 @@ public sealed class ColorPicker : Button
         {
             panel.Children.Add(new TextBlock { Text = names[i], Margin = new Thickness(2, 4, 0, 0) });
             _sliders[i] = new Slider { Maximum = i == 0 ? 360 : 100 };
+            AutomationProperties.SetName(_sliders[i], names[i]);
             _sliders[i].ValueChanged += (_, _) => FromSliders();
             panel.Children.Add(_sliders[i]);
         }
@@ -89,7 +102,7 @@ public sealed class ColorPicker : Button
         }
         panel.Children.Add(row);
 
-        _popup.Child = new Border { Background = SystemColors.WindowBrush, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), Padding = new Thickness(8), Child = panel };
+        _popup.Child = new Border { Background = SystemColors.WindowBrush, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(8), Child = panel };
         _popup.PlacementTarget = this;
         _popup.Placement = PlacementMode.Left;
         Load();

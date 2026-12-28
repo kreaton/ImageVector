@@ -28,6 +28,7 @@ internal static class Dialogs
 
     private static StackPanel Row(string label, UIElement field)
     {
+        System.Windows.Automation.AutomationProperties.SetName(field, label);
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(new TextBlock { Text = label, Width = 60, VerticalAlignment = VerticalAlignment.Center });
         row.Children.Add(field);

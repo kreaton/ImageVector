@@ -10,12 +10,11 @@
     </WindowChrome.WindowChrome>
     <Window.Resources>
         <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
-        <!-- Dark navy at the left, graded to light blue at the right -->
+        <!-- Dark navy at the left, graded to a blue that white text still reads well on (4.5:1 or better) -->
         <LinearGradientBrush x:Key="TitleBarBrush" StartPoint="0,0" EndPoint="1,0">
             <GradientStop Color="#0A1F44" Offset="0" />
             <GradientStop Color="#15407F" Offset="0.4" />
-            <GradientStop Color="#2F7BCB" Offset="0.78" />
-            <GradientStop Color="#6CB8F0" Offset="1" />
+            <GradientStop Color="#2C74C0" Offset="1" />
         </LinearGradientBrush>
         <SolidColorBrush x:Key="TitleHover" Color="#26FFFFFF" />
         <SolidColorBrush x:Key="TitlePressed" Color="#40FFFFFF" />
@@ -167,10 +166,11 @@
                   ItemContainerStyle="{StaticResource TitleMenuItem}" WindowChrome.IsHitTestVisibleInChrome="True" />
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Rectangle Style="{StaticResource TitleSeparator}" />
-                <StackPanel x:Name="Bar" Orientation="Horizontal" VerticalAlignment="Center" />
+                <!-- Marked as a whole: a click on a disabled button lands here, and must not drag or maximize the window -->
+                <StackPanel x:Name="Bar" Orientation="Horizontal" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True" />
             </StackPanel>
             <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
-                       Foreground="#E6FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12,0"
+                       Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12,0"
                        TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
         </DockPanel>
 
@@ -187,9 +187,10 @@
                                ToolTip="Drag a layer to move it up or down. Double-click it, or press F2, to rename it."/>
                 </DockPanel>
                 <Grid>
-                    <ListBox x:Name="Layers" SelectionMode="Extended" AllowDrop="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                    <ListBox x:Name="Layers" AutomationProperties.Name="Layers" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ButtonEdge}"
+                             SelectionMode="Extended" AllowDrop="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
                     <!-- Shows where a dragged layer will land -->
-                    <Border x:Name="DropLine" Height="2" Background="#2563EB" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed"/>
+                    <Border x:Name="DropLine" Height="2" Background="{DynamicResource Accent}" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed"/>
                 </Grid>
             </DockPanel>
         </Grid>

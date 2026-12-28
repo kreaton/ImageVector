@@ -63,7 +63,8 @@ This document is for developers. It describes the design, the components and eve
 | Class | File | Responsibility |
 |---|---|---|
 | `Program` | `Program.cs` | Entry point. Runs Velopack's install hooks first, then the app, then installs a waiting update |
-| `App` | `App.xaml(.cs)` | Shared control styles, opens the main window, shows unexpected errors |
+| `App` | `App.xaml(.cs)` | Loads the theme, opens the main window, shows unexpected errors |
+| (styles) | `Theme.xaml` | The look of the controls in every window: colours, buttons, fields, lists, sliders and tabs. The title bar's own styles are in `MainWindow.xaml` |
 | `MainWindow` | `MainWindow.xaml(.cs)` | Title bar with menu and tools, tool panel, property panel, file commands, clipboard and keyboard shortcuts |
 | `MainWindow` | `MainWindow.Layers.cs` | The layer list: selecting, renaming, and moving by button or by dragging |
 | `Editor` | `Editor.cs` | The open document, the selection, undo and redo, unsaved changes, and the editing commands: order, align, group, combine, resize the canvas |
@@ -79,7 +80,9 @@ This document is for developers. It describes the design, the components and eve
 
 ## How things flow
 
-**An edit.** A command calls `Editor.Apply`, which stores an undo step, makes the change and raises `Changed`. `MainWindow` then redraws the canvas and refreshes the layer list and title; an open icon preview redraws too. A new selection raises `SelectionChanged`, which rebuilds the property panel.
+**An edit.** A command calls `Editor.Apply`, which stores an undo step, makes the change and raises `Changed`. `MainWindow` then redraws the canvas and refreshes the layer list and title; an open icon preview redraws too. `Changed` also turns the undo and redo buttons on or off, from `Editor.CanUndo` and `CanRedo`. A new selection raises `SelectionChanged`, which rebuilds the property panel.
+
+**The property panel.** `BuildProperties` adds one row per setting. `Row` names each field after its label, so that screen readers can say it. Settings that would do nothing, such as the thickness of an outline that isn't there, are hidden by `ShowUseful`. It only hides the rows and doesn't rebuild them, because picking a colour can make one useful while the colour drop-down is still open.
 
 **A drag.** `CanvasView` changes the shapes directly while the mouse moves, starting from copies taken when the button went down. The undo step is stored at the first real change, so a plain click neither adds an undo step nor clears redo. `Changed` is raised once, when the button is released.
 
@@ -103,6 +106,6 @@ Kinds are saved by name, so never rename one. Older versions of the app can't op
 | Class | Covers |
 |---|---|
 | `SvgImportTests` | Imported and saved SVGs look like the original, hidden objects stay hidden, linked pictures are reported, and no SVG contacts a server |
-| `EditorTests` | Undo and redo around clicks and drags, unsaved changes, and text with broken characters |
+| `EditorTests` | Undo and redo around clicks and drags and when they are offered, unsaved changes, and text with broken characters |
 
 The import tests compare pictures: they draw the imported shapes and the original SVG and count the pixels that differ.

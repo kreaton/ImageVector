@@ -23,6 +23,7 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
     private EmojiWindow? _emoji;
     private IconPreviewWindow? _preview;
     private TextBox? _textBox, _nameBox;
+    private Control[] _undoControls = [], _redoControls = []; // their buttons and menu items
     // Style given to new shapes; follows the last colours you picked.
     private readonly Shape _style = new();
 
@@ -35,7 +36,7 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         Canvas.ViewChanged = UpdateStatus;
         Canvas.Edited = BuildProperties; // refresh position and size after dragging
         Canvas.TextCreated = _ => Dispatcher.BeginInvoke(() => { _textBox?.Focus(); _textBox?.SelectAll(); });
-        _editor.Changed += () => { Canvas.InvalidateVisual(); RefreshLayers(); UpdateTitle(); UpdateStatus(); };
+        _editor.Changed += () => { Canvas.InvalidateVisual(); RefreshLayers(); UpdateTitle(); UpdateStatus(); UpdateHistory(); };
         _editor.SelectionChanged += () => { BuildProperties(); SyncLayerSelection(); Canvas.InvalidateVisual(); UpdateStatus(); };
         BuildMenu();
         BuildTools();
@@ -71,13 +72,15 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         var snap = new MenuItem { Header = "_Snap to objects and grid", IsCheckable = true, IsChecked = true };
         snap.Click += (_, _) => Canvas.Snap = snap.IsChecked;
 
+        MenuItem undo = Item("_Undo", _editor.Undo, "Ctrl+Z"), redo = Item("_Redo", _editor.Redo, "Ctrl+Y");
+
         MainMenu.Items.Add(Menu("_File",
             Item("_New…", New, "Ctrl+N"), Item("_Open…", Open, "Ctrl+O"), Item("_Import image / SVG / icon…", Import, "Ctrl+I"), Line(),
             Item("_Save SVG", () => Save(false), "Ctrl+S"), Item("Save SVG _as…", () => Save(true), "Ctrl+Shift+S"), Line(),
             Item("Export _PNG…", ExportPng, "Ctrl+E"), Item("Export _icon (.ico)…", ExportIco), Item("Export PNG _set (app icons)…", ExportSet), Line(),
             Item("E_xit", Close)));
         MainMenu.Items.Add(Menu("_Edit",
-            Item("_Undo", _editor.Undo, "Ctrl+Z"), Item("_Redo", _editor.Redo, "Ctrl+Y"), Line(),
+            undo, redo, Line(),
             Item("Cu_t", () => { Copy(); _editor.Delete(); }, "Ctrl+X"), Item("_Copy", Copy, "Ctrl+C"), Item("_Paste", Paste, "Ctrl+V"),
             Item("_Duplicate", Duplicate, "Ctrl+D"), Item("De_lete", _editor.Delete, "Del"), Item("Select _all", SelectAll, "Ctrl+A"), Line(),
             Item("Copy canvas as PNG", CopyPng)));
@@ -96,7 +99,7 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         MainMenu.Items.Add(Menu("_Help", Item("_About Vectorite", ShowAbout, "F1")));
 
         // The tools on the title bar: white icons, a word where an icon alone would be unclear.
-        void Bar_(object icon, string? text, string tip, Action action)
+        Button Bar_(object icon, string? text, string tip, Action action)
         {
             var content = new StackPanel { Orientation = Orientation.Horizontal };
             content.Children.Add(icon as UIElement ?? new TextBlock { Text = (string)icon, Style = (Style)FindResource("ToolIcon") });
@@ -105,6 +108,7 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
             System.Windows.Automation.AutomationProperties.SetName(b, tip);
             b.Click += (_, _) => Command(action);
             Bar.Children.Add(b);
+            return b;
         }
         void Separator_() => Bar.Children.Add(new System.Windows.Shapes.Rectangle { Style = (Style)FindResource("TitleSeparator") });
 
@@ -115,13 +119,20 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         Bar_("\uECAA", "ICO", "Export icon (.ico)", ExportIco);
         Bar_("\uE890", "Preview", "Preview the icon at its real sizes", ShowPreview);
         Separator_();
-        Bar_("\uE7A7", null, "Undo (Ctrl+Z)", _editor.Undo);
-        Bar_("\uE7A6", null, "Redo (Ctrl+Y)", _editor.Redo);
+        _undoControls = [undo, Bar_("\uE7A7", null, "Undo (Ctrl+Z)", _editor.Undo)];
+        _redoControls = [redo, Bar_("\uE7A6", null, "Redo (Ctrl+Y)", _editor.Redo)];
+        foreach (var c in _undoControls.Concat(_redoControls)) ToolTipService.SetShowOnDisabled(c, true);
         Separator_();
         foreach (var (how, icon) in AlignIcons)
             Bar_(AlignIcon(icon), null, "Align " + how.ToLowerInvariant() + " (one object: to the canvas)", () => _editor.Align(how));
         Separator_();
         Bar_("\uE9A6", null, "Fit to window (Ctrl+0)", Canvas.Fit);
+    }
+
+    private void UpdateHistory()
+    {
+        foreach (var c in _undoControls) c.IsEnabled = _editor.CanUndo;
+        foreach (var c in _redoControls) c.IsEnabled = _editor.CanRedo;
     }
 
     // 16 × 16 outlines: the line objects are aligned to, and two bars of different lengths.
@@ -177,17 +188,31 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
             (Tool.Arrow, "⇨ Arrow", "A: drag from the tail to the tip"), (Tool.Text, "T Text", "T"), (Tool.Pen, "✒ Pen", "P: click for corners, drag for curves, Enter to finish")
         })
         {
-            var b = new ToggleButton { Content = label, Margin = new Thickness(4, 3, 4, 0), Padding = new Thickness(4), HorizontalContentAlignment = HorizontalAlignment.Left, ToolTip = tip.Length > 0 ? tip : null, IsChecked = tool == Tool.Select };
+            var b = ToolButton(new ToggleButton { ToolTip = tip.Length > 0 ? tip : null, IsChecked = tool == Tool.Select }, label);
             b.Click += (_, _) => { Canvas.Tool = tool; Canvas.Focus(); };
             _tools[tool] = b;
-            ToolPanel.Children.Add(b);
         }
-        var emoji = new Button { Content = "😀 Emoji", Margin = new Thickness(4, 10, 4, 0) };
+        var line = new Border { Height = 1, Margin = new Thickness(8, 6, 8, 5) };
+        line.SetResourceReference(Border.BackgroundProperty, "ButtonEdge");
+        ToolPanel.Children.Add(line);
+        var emoji = ToolButton(new Button(), "😀 Emoji");
         emoji.Click += (_, _) => ShowEmoji();
-        var image = new Button { Content = "🖼 Image", Margin = new Thickness(4, 3, 4, 0) };
+        var image = ToolButton(new Button(), "🖼 Image");
         image.Click += (_, _) => Run(Import);
-        ToolPanel.Children.Add(emoji);
-        ToolPanel.Children.Add(image);
+    }
+
+    /// <summary>Adds a button to the tool panel. The label is a symbol and a word; the symbols share a column, so the words line up.</summary>
+    private T ToolButton<T>(T button, string label) where T : ButtonBase
+    {
+        var parts = label.Split(' ', 2);
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        content.Children.Add(new TextBlock { Text = parts[0], Width = 17, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
+        content.Children.Add(new TextBlock { Text = parts[1] });
+        button.Content = content;
+        button.SetResourceReference(StyleProperty, "ToolButton");
+        System.Windows.Automation.AutomationProperties.SetName(button, parts[1]);
+        ToolPanel.Children.Add(button);
+        return button;
     }
 
     private void ShowEmoji()
@@ -243,17 +268,20 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
 
     private void Header(string text) => Props.Children.Add(new TextBlock { Text = text, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 2) });
 
-    private void Row(string label, FrameworkElement field)
+    private DockPanel Row(string label, FrameworkElement field)
     {
+        if (field is ColorPicker picker) picker.Label = label; // also tells its colour
+        else System.Windows.Automation.AutomationProperties.SetName(field, label);
         var row = new DockPanel { Margin = new Thickness(0, 1, 0, 1) };
         var text = new TextBlock { Text = label, Width = 80, VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(text, Dock.Left);
         row.Children.Add(text);
         row.Children.Add(field);
         Props.Children.Add(row);
+        return row;
     }
 
-    private void Color(string label, string? value, Action<string?> set)
+    private DockPanel Color(string label, string? value, Action<string?> set)
     {
         var picker = new ColorPicker { Value = value };
         // One undo step per time the drop-down is used, not one per slider tick.
@@ -265,10 +293,10 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
             set(v);
             _editor.NotifyChanged();
         };
-        Row(label, picker);
+        return Row(label, picker);
     }
 
-    private void Number(string label, float value, Action<float> set, float min = -100000, float max = 100000)
+    private DockPanel Number(string label, float value, Action<float> set, float min = -100000, float max = 100000)
     {
         var box = new TextBox { Text = Math.Round(value, 2).ToString(CultureInfo.CurrentCulture) };
         var original = box.Text;
@@ -281,7 +309,7 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         }
         box.LostKeyboardFocus += (_, _) => Commit();
         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Commit(); Canvas.Focus(); e.Handled = true; } };
-        Row(label, box);
+        return Row(label, box);
     }
 
     private void Check(string label, bool value, Action<bool> set)
@@ -303,15 +331,18 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
             var size = new Button { Content = $"{doc.Width:0} × {doc.Height:0} px  (change…)" };
             size.Click += (_, _) => Run(ResizeCanvas);
             Row("Size", size);
+            System.Windows.Automation.AutomationProperties.SetName(size, $"Canvas size, {doc.Width:0} by {doc.Height:0} pixels, change");
             Color("Background", doc.Background, v => _editor.Doc.Background = v);
             Header("New shapes");
             var fill = new ColorPicker { Value = _style.Fill }; fill.Picked += v => _style.Fill = v; Row("Fill", fill);
             var stroke = new ColorPicker { Value = _style.Stroke }; stroke.Picked += v => _style.Stroke = v; Row("Outline", stroke);
-            Props.Children.Add(new TextBlock
+            var hint = new TextBlock
             {
-                Margin = new Thickness(0, 16, 0, 0), TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray,
+                Margin = new Thickness(0, 16, 0, 0), TextWrapping = TextWrapping.Wrap,
                 Text = "Pick a tool and drag on the canvas. Scroll to zoom, middle-drag or Space-drag to pan. Drop images, SVGs or .ico files onto the window."
-            });
+            };
+            hint.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            Props.Children.Add(hint);
             return;
         }
 
@@ -340,6 +371,7 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
                 if (_nameBox != null) _nameBox.Text = current.DisplayName; // unnamed text is listed by its text
                 _editor.NotifyChanged();
             };
+            System.Windows.Automation.AutomationProperties.SetName(text, "Text");
             _textBox = text;
             Props.Children.Add(text);
 
@@ -362,11 +394,25 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         if (sel.Any(x => x.Kind is not (ShapeKind.Image or ShapeKind.Svg)))
         {
             Header("Colour");
-            Color("Fill", s.Fill, v => All(x => { x.Fill = v; _style.Fill = v ?? _style.Fill; }));
-            Color("Gradient to", s.Fill2, v => All(x => x.Fill2 = v));
-            Number("Angle°", s.GradientAngle, v => All(x => x.GradientAngle = v), -360, 360);
-            Color("Outline", s.Stroke, v => All(x => x.Stroke = v));
-            Number("Thickness", s.StrokeWidth, v => All(x => x.StrokeWidth = v), 0, 1000);
+            FrameworkElement? gradient = null, angle = null, thickness = null;
+            // Settings that would do nothing are hidden. Hidden, not left out: picking a colour can need them while its drop-down is open.
+            void ShowUseful()
+            {
+                var drawn = _editor.Selected.Where(x => x.Kind is not (ShapeKind.Image or ShapeKind.Svg)).ToList();
+                var filled = drawn.Where(x => x.Kind != ShapeKind.Line && x.Fill != null).ToList();
+                static Visibility When(bool useful) => useful ? Visibility.Visible : Visibility.Collapsed;
+                gradient!.Visibility = When(filled.Count > 0);
+                angle!.Visibility = When(filled.Any(x => x.Fill2 != null));
+                thickness!.Visibility = When(drawn.Any(x => x.Stroke != null));
+            }
+            void Set(Action<Shape> change) { All(change); ShowUseful(); }
+            if (sel.Any(x => x.Kind is not (ShapeKind.Image or ShapeKind.Svg or ShapeKind.Line))) // a line has no inside
+                Color("Fill", s.Fill, v => Set(x => { x.Fill = v; _style.Fill = v ?? _style.Fill; }));
+            gradient = Color("Gradient to", s.Fill2, v => Set(x => x.Fill2 = v));
+            angle = Number("Angle°", s.GradientAngle, v => All(x => x.GradientAngle = v), -360, 360);
+            Color("Outline", s.Stroke, v => Set(x => x.Stroke = v));
+            thickness = Number("Thickness", s.StrokeWidth, v => All(x => x.StrokeWidth = v), 0, 1000);
+            ShowUseful();
         }
         Number("Opacity %", s.Opacity * 100, v => All(x => x.Opacity = v / 100), 0, 100);
 
