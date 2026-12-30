@@ -78,7 +78,7 @@ This document is for developers. It describes the design, the components and eve
 | `IconPreviewWindow` | `IconPreviewWindow.cs` | The drawing at every icon size, on light and dark, following your changes |
 | `AboutWindow` | `AboutWindow.xaml(.cs)` | Version, credits, and "Check for updates" |
 | `BuildInfo` | `BuildInfo.cs` | Version, commit and build time, stamped in by `Directory.Build.props` |
-| `Updater` | `Updater.cs` | The only place that checks for, downloads and installs updates |
+| `Updater` | `Updater.cs` | The only place that checks for, downloads and installs updates. `MainWindow` shows a bar when one is ready |
 
 ## How things flow
 

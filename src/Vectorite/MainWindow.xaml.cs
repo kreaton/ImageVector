@@ -45,6 +45,7 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         PreviewKeyDown += OnKey;
         StateChanged += OnWindowStateChanged;
         SourceInitialized += (_, _) => OnWindowStateChanged(this, EventArgs.Empty);
+        Loaded += async (_, _) => await ShowUpdateNotice();
         TitleIcon.Source = AboutWindow.LargestIcon();
         _editor.Load(new Document());
     }
@@ -156,6 +157,42 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
     private void ShowAbout() => new AboutWindow { Owner = this }.ShowDialog();
 
     private void About_Click(object sender, RoutedEventArgs e) => ShowAbout();
+
+    // ---------- update notice ----------
+
+    /// <summary>Waits for the check that began at startup, and says so if it downloaded a newer version.</summary>
+    private async Task ShowUpdateNotice()
+    {
+        try
+        {
+            if (await Updater.DownloadLatestAsync() is not { } update) return;
+            SetUpdateText($"Version {update.Version} is ready. It installs when you close the app.");
+        }
+        catch (Exception)
+        {
+            // Offline, or GitHub can't be reached: nothing to tell, the next start tries again
+        }
+    }
+
+    private void SetUpdateText(string text)
+    {
+        UpdateText.Text = text;
+        UpdateNotice.Visibility = Visibility.Visible;
+        // Has a screen reader read it out
+        System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(UpdateText)
+            .RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+    }
+
+    private void UpdateNow_Click(object sender, RoutedEventArgs e)
+    {
+        // Installing would close the other copies, so the last one to close does it
+        if (Updater.IsAnotherCopyRunning())
+            SetUpdateText("Vectorite is open more than once. The new version installs when you close all of them.");
+        else
+            Command(() => Updater.CloseAndInstall(this)); // asks about unsaved changes first
+    }
+
+    private void UpdateLater_Click(object sender, RoutedEventArgs e) => UpdateNotice.Visibility = Visibility.Collapsed;
 
     private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 

@@ -181,6 +181,17 @@
                        TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
         </DockPanel>
 
+        <!-- Shown when a newer version has been downloaded -->
+        <Border x:Name="UpdateNotice" DockPanel.Dock="Top" Background="{DynamicResource AccentSoft}" Padding="12,5" Visibility="Collapsed">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Later" Padding="12,3" Click="UpdateLater_Click"
+                        ToolTip="Hide this. The new version installs when you close the app." />
+                <Button x:Name="UpdateNow" DockPanel.Dock="Right" Content="Restart now" Padding="12,3" Margin="8,0" Click="UpdateNow_Click" />
+                <TextBlock x:Name="UpdateText" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
+
         <StatusBar DockPanel.Dock="Bottom"><TextBlock x:Name="Status"/></StatusBar>
         <StackPanel x:Name="ToolPanel" DockPanel.Dock="Left" Width="92" Background="#F3F4F6"/>
         <Grid DockPanel.Dock="Right" Width="270">
