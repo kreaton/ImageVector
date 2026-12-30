@@ -323,6 +323,39 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
 
     private static Visibility When(bool useful) => useful ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>
+    /// Adds a gradient's Direction list and the angle field that "Custom angle" shows.
+    /// Returns what shows or hides them, which must be called once.
+    /// </summary>
+    private Action<bool> Direction(Func<(float Angle, bool Radial)> get, Action<float, bool> set)
+    {
+        var list = new ComboBox { ItemsSource = GradientDirection.All, SelectedItem = GradientDirection.Of(get().Angle, get().Radial) };
+        var direction = Row("Direction", list);
+        DockPanel Angle() => Number("Angle°", get().Angle, v => set(v, false), -360, 360);
+        var angle = Angle();
+        bool graded = false;
+        void Show(bool useful)
+        {
+            graded = useful;
+            direction.Visibility = When(graded);
+            angle.Visibility = When(graded && Equals(list.SelectedItem, GradientDirection.Custom));
+        }
+        list.SelectionChanged += (_, _) =>
+        {
+            if (list.SelectedItem is not GradientDirection chosen) return;
+            // Custom changes nothing by itself, except that a circle becomes straight.
+            if (chosen != GradientDirection.Custom || get().Radial) _editor.Apply(() => set(chosen.Angle ?? get().Angle, chosen.Radial));
+            // The angle may have changed: a new field, in the same place, shows it.
+            int at = Props.Children.IndexOf(angle);
+            Props.Children.RemoveAt(at);
+            angle = Angle();
+            Props.Children.Remove(angle);
+            Props.Children.Insert(at, angle);
+            Show(graded);
+        };
+        return Show;
+    }
+
     private void BuildProperties()
     {
         Props.Children.Clear();
@@ -336,35 +369,19 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
             size.Click += (_, _) => Run(ResizeCanvas);
             Row("Size", size);
             System.Windows.Automation.AutomationProperties.SetName(size, $"Canvas size, {doc.Width:0} by {doc.Height:0} pixels, change");
-            FrameworkElement? gradient = null, direction = null, angle = null;
-            var directions = new ComboBox { ItemsSource = GradientDirection.All, SelectedItem = GradientDirection.Of(doc) };
+            FrameworkElement? gradient = null;
+            Action<bool>? showDirection = null;
             void ShowUseful() // as for the shapes' colours below
             {
                 var d = _editor.Doc;
-                bool graded = d.Background != null && d.Background2 != null;
                 gradient!.Visibility = When(d.Background != null);
-                direction!.Visibility = When(graded);
-                angle!.Visibility = When(graded && Equals(directions.SelectedItem, GradientDirection.Custom));
+                showDirection!(d.Background != null && d.Background2 != null);
             }
             Color("Background", doc.Background, v => { _editor.Doc.Background = v; ShowUseful(); });
             gradient = Color("Gradient to", doc.Background2, v => { _editor.Doc.Background2 = v; ShowUseful(); });
-            direction = Row("Direction", directions);
-            DockPanel Angle() => Number("Angle°", _editor.Doc.BackgroundAngle, v => _editor.Doc.BackgroundAngle = v, -360, 360);
-            angle = Angle();
+            showDirection = Direction(() => (_editor.Doc.BackgroundAngle, _editor.Doc.BackgroundRadial),
+                (angle, radial) => (_editor.Doc.BackgroundAngle, _editor.Doc.BackgroundRadial) = (angle, radial));
             ShowUseful();
-            directions.SelectionChanged += (_, _) =>
-            {
-                if (directions.SelectedItem is not GradientDirection chosen) return;
-                // Custom changes nothing by itself, except that a circle becomes straight.
-                if (chosen != GradientDirection.Custom || _editor.Doc.BackgroundRadial) _editor.Apply(() => chosen.ApplyTo(_editor.Doc));
-                // The angle may have changed: a new field, in the same place, shows it.
-                int at = Props.Children.IndexOf(angle);
-                Props.Children.RemoveAt(at);
-                angle = Angle();
-                Props.Children.Remove(angle);
-                Props.Children.Insert(at, angle);
-                ShowUseful();
-            };
             Header("New shapes");
             var fill = new ColorPicker { Value = _style.Fill }; fill.Picked += v => _style.Fill = v; Row("Fill", fill);
             var stroke = new ColorPicker { Value = _style.Stroke }; stroke.Picked += v => _style.Stroke = v; Row("Outline", stroke);
@@ -426,21 +443,22 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         if (sel.Any(x => x.Kind is not (ShapeKind.Image or ShapeKind.Svg)))
         {
             Header("Colour");
-            FrameworkElement? gradient = null, angle = null, thickness = null;
+            FrameworkElement? gradient = null, thickness = null;
+            Action<bool>? showDirection = null;
             // Settings that would do nothing are hidden. Hidden, not left out: picking a colour can need them while its drop-down is open.
             void ShowUseful()
             {
                 var drawn = _editor.Selected.Where(x => x.Kind is not (ShapeKind.Image or ShapeKind.Svg)).ToList();
                 var filled = drawn.Where(x => x.Kind != ShapeKind.Line && x.Fill != null).ToList();
                 gradient!.Visibility = When(filled.Count > 0);
-                angle!.Visibility = When(filled.Any(x => x.Fill2 != null));
+                showDirection!(filled.Any(x => x.Fill2 != null));
                 thickness!.Visibility = When(drawn.Any(x => x.Stroke != null));
             }
             void Set(Action<Shape> change) { All(change); ShowUseful(); }
             if (sel.Any(x => x.Kind is not (ShapeKind.Image or ShapeKind.Svg or ShapeKind.Line))) // a line has no inside
                 Color("Fill", s.Fill, v => Set(x => { x.Fill = v; _style.Fill = v ?? _style.Fill; }));
             gradient = Color("Gradient to", s.Fill2, v => Set(x => x.Fill2 = v));
-            angle = Number("Angle°", s.GradientAngle, v => All(x => x.GradientAngle = v), -360, 360);
+            showDirection = Direction(() => (s.GradientAngle, s.GradientRadial), (angle, radial) => All(x => (x.GradientAngle, x.GradientRadial) = (angle, radial)));
             Color("Outline", s.Stroke, v => Set(x => x.Stroke = v));
             thickness = Number("Thickness", s.StrokeWidth, v => All(x => x.StrokeWidth = v), 0, 1000);
             ShowUseful();

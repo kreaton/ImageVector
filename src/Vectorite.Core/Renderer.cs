@@ -25,13 +25,8 @@ public static class Renderer
             using var paint = new SKPaint { Color = bg };
             if (Colors.TryParse(doc.Background2, out var second))
             {
-                var (a, b) = GradientLine(doc.Width, doc.Height, doc.BackgroundAngle);
-                var colors = new[] { bg, second };
                 paint.Color = SKColors.Black;
-                // Radial: made in a 1 x 1 square and stretched to the canvas, as SVG does it.
-                paint.Shader = doc.BackgroundRadial
-                    ? SKShader.CreateRadialGradient(new SKPoint(.5f, .5f), RadialReach, colors, null, SKShaderTileMode.Clamp, SKMatrix.CreateScale(doc.Width, doc.Height))
-                    : SKShader.CreateLinearGradient(a, b, colors, null, SKShaderTileMode.Clamp);
+                paint.Shader = Gradient(doc.Width, doc.Height, doc.BackgroundAngle, doc.BackgroundRadial, bg, second);
             }
             canvas.DrawRect(SKRect.Create(doc.Width, doc.Height), paint);
         }
@@ -61,8 +56,17 @@ public static class Renderer
         return o as SKSvg;
     }
 
-    /// <summary>From the centre of a 1 x 1 square to its corners: how far a radial background goes.</summary>
-    public const float RadialReach = .707107f;
+    /// <summary>How far a radial gradient goes in a 1 x 1 square: to the corners, or for an ellipse, which has none, to the edge.</summary>
+    public static float RadialReach(bool ellipse) => ellipse ? .5f : .707107f;
+
+    private static SKShader Gradient(float width, float height, float angle, bool radial, SKColor from, SKColor to, bool ellipse = false)
+    {
+        var colors = new[] { from, to };
+        // Radial: made in a 1 x 1 square and stretched to the box. SvgFile writes the same.
+        if (radial) return SKShader.CreateRadialGradient(new SKPoint(.5f, .5f), RadialReach(ellipse), colors, null, SKShaderTileMode.Clamp, SKMatrix.CreateScale(width, height));
+        var (a, b) = GradientLine(width, height, angle);
+        return SKShader.CreateLinearGradient(a, b, colors, null, SKShaderTileMode.Clamp);
+    }
 
     /// <summary>Gradient end points across a box: the shape's, or the canvas for the background.</summary>
     public static (SKPoint, SKPoint) GradientLine(float width, float height, float angle)
@@ -119,9 +123,8 @@ public static class Renderer
         fill.Color = Colors.Parse(s.Fill);
         if (hasFill && Colors.TryParse(s.Fill2, out var second))
         {
-            var (a, b) = GradientLine(s.Width, s.Height, s.GradientAngle);
             fill.Color = SKColors.Black;
-            fill.Shader = SKShader.CreateLinearGradient(a, b, new[] { Colors.Parse(s.Fill), second }, null, SKShaderTileMode.Clamp);
+            fill.Shader = Gradient(s.Width, s.Height, s.GradientAngle, s.GradientRadial, Colors.Parse(s.Fill), second, s.Kind == ShapeKind.Ellipse);
         }
 
         using var dash = s.Dash == null ? null : SKPathEffect.CreateDash(s.Dash, s.DashOffset);

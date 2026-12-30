@@ -27,8 +27,9 @@ public sealed class Shape
 
     /// <summary>"#RRGGBB" or "#RRGGBBAA"; null means no fill.</summary>
     public string? Fill { get; set; } = "#2563EB";
-    public string? Fill2 { get; set; }          // set => linear gradient Fill -> Fill2
+    public string? Fill2 { get; set; }          // set => gradient Fill -> Fill2
     public float GradientAngle { get; set; } = 90;
+    public bool GradientRadial { get; set; }    // from the centre outwards; the angle is not used
     public string? Stroke { get; set; }
     public float StrokeWidth { get; set; } = 4;
     // Outlines drawn here are round and solid; imported ones keep the look they had.

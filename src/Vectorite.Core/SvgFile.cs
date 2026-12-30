@@ -27,10 +27,7 @@ public static partial class SvgFile
             var fill = Paint("fill", bg);
             if (Colors.TryParse(doc.Background2, out var second))
             {
-                if (doc.BackgroundRadial)
-                    WriteGradient(defs, "radialGradient", "bg", $"cx=\"0.5\" cy=\"0.5\" r=\"{N6(Renderer.RadialReach)}\"", bg, second);
-                else
-                    WriteLinearGradient(defs, "bg", Renderer.GradientLine(doc.Width, doc.Height, doc.BackgroundAngle), bg, second);
+                WriteGradient(defs, "bg", doc.Width, doc.Height, doc.BackgroundAngle, doc.BackgroundRadial, bg, second);
                 fill = "fill=\"url(#bg)\"";
             }
             body.Append($"<rect width=\"{N(doc.Width)}\" height=\"{N(doc.Height)}\" {fill}/>\n");
@@ -80,7 +77,7 @@ public static partial class SvgFile
             fill = Paint("fill", c1);
             if (Colors.TryParse(s.Fill2, out var c2))
             {
-                WriteLinearGradient(defs, $"g{index}", Renderer.GradientLine(s.Width, s.Height, s.GradientAngle), c1, c2);
+                WriteGradient(defs, $"g{index}", s.Width, s.Height, s.GradientAngle, s.GradientRadial, c1, c2, s.Kind == ShapeKind.Ellipse);
                 fill = $"fill=\"url(#g{index})\"";
             }
         }
@@ -111,12 +108,16 @@ public static partial class SvgFile
         }
     }
 
-    private static void WriteLinearGradient(StringBuilder defs, string id, (SKPoint A, SKPoint B) line, SKColor from, SKColor to) =>
-        WriteGradient(defs, "linearGradient", id,
-            $"gradientUnits=\"userSpaceOnUse\" x1=\"{N(line.A.X)}\" y1=\"{N(line.A.Y)}\" x2=\"{N(line.B.X)}\" y2=\"{N(line.B.Y)}\"", from, to);
-
-    private static void WriteGradient(StringBuilder defs, string element, string id, string where, SKColor from, SKColor to) =>
-        defs.Append($"<{element} id=\"{id}\" {where}><stop offset=\"0\" {Stop(from)}/><stop offset=\"1\" {Stop(to)}/></{element}>\n");
+    private static void WriteGradient(StringBuilder defs, string id, float width, float height, float angle, bool radial, SKColor from, SKColor to, bool ellipse = false)
+    {
+        var element = radial ? "radialGradient" : "linearGradient";
+        var (a, b) = Renderer.GradientLine(width, height, angle);
+        // In the shape's own coordinates, not relative to its outline: a star or a letter doesn't fill its box.
+        var where = radial
+            ? $"cx=\"0.5\" cy=\"0.5\" r=\"{N6(Renderer.RadialReach(ellipse))}\" gradientTransform=\"scale({N(width)} {N(height)})\""
+            : $"x1=\"{N(a.X)}\" y1=\"{N(a.Y)}\" x2=\"{N(b.X)}\" y2=\"{N(b.Y)}\"";
+        defs.Append($"<{element} id=\"{id}\" gradientUnits=\"userSpaceOnUse\" {where}><stop offset=\"0\" {Stop(from)}/><stop offset=\"1\" {Stop(to)}/></{element}>\n");
+    }
 
     private static string Stop(SKColor c) =>
         $"stop-color=\"#{c.Red:X2}{c.Green:X2}{c.Blue:X2}\"" + (c.Alpha < 255 ? $" stop-opacity=\"{N(c.Alpha / 255f)}\"" : "");

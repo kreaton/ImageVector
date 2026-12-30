@@ -4,7 +4,7 @@ using Vectorite.Core;
 
 namespace Vectorite;
 
-/// <summary>A choice in the background's Direction list. Only the angle and "radial" are saved, never the name.</summary>
+/// <summary>A choice in the Direction list of a background or a shape. Only the angle and "radial" are saved, never the name.</summary>
 public sealed record GradientDirection(string Name, float? Angle, bool Radial = false)
 {
     public static readonly GradientDirection Custom = new("Custom angle", null);
@@ -16,19 +16,12 @@ public sealed record GradientDirection(string Name, float? Angle, bool Radial = 
         new("Circle", null, Radial: true), Custom
     ];
 
-    /// <summary>The direction a drawing's background has: a named one if its angle matches, so -90 is "Bottom to top".</summary>
-    public static GradientDirection Of(Document doc)
+    /// <summary>The direction for saved settings: a named one if its angle matches, so -90 is "Bottom to top".</summary>
+    public static GradientDirection Of(float angle, bool radial)
     {
-        if (doc.BackgroundRadial) return All.First(d => d.Radial);
-        float angle = (doc.BackgroundAngle % 360 + 360) % 360;
+        if (radial) return All.First(d => d.Radial);
+        angle = (angle % 360 + 360) % 360;
         return All.FirstOrDefault(d => d.Angle == angle) ?? Custom;
-    }
-
-    /// <summary>Custom keeps the angle, as a start for typing another one.</summary>
-    public void ApplyTo(Document doc)
-    {
-        doc.BackgroundRadial = Radial;
-        doc.BackgroundAngle = Angle ?? doc.BackgroundAngle;
     }
 
     /// <summary>A small sample for the list, dark where the gradient starts. Custom has none.</summary>

@@ -95,17 +95,16 @@ public class BackgroundTests
     }
 
     [Fact]
-    public void Every_direction_is_recognised_again_and_custom_keeps_the_angle()
+    public void Every_direction_is_recognised_again()
     {
         foreach (var direction in GradientDirection.All.Where(d => d != GradientDirection.Custom))
         {
-            var doc = Graded(!direction.Radial, 30);
-            direction.ApplyTo(doc);
-            Assert.Equal(direction, GradientDirection.Of(SvgFile.Read(SvgFile.Write(doc))));
+            var doc = Graded(direction.Radial, direction.Angle ?? 0);
+            doc.Shapes.Add(new Shape { Fill2 = "#FFFFFF", GradientRadial = direction.Radial, GradientAngle = direction.Angle ?? 0 });
+            var read = SvgFile.Read(SvgFile.Write(doc));
+            Assert.Equal(direction, GradientDirection.Of(read.BackgroundAngle, read.BackgroundRadial));
+            Assert.Equal(direction, GradientDirection.Of(read.Shapes[0].GradientAngle, read.Shapes[0].GradientRadial));
         }
-        var circle = Graded(true, 30);
-        GradientDirection.Custom.ApplyTo(circle);
-        Assert.Equal((false, 30f), (circle.BackgroundRadial, circle.BackgroundAngle));
     }
 
     [Theory]
@@ -115,7 +114,7 @@ public class BackgroundTests
     [InlineData(-315, "To bottom right")]
     [InlineData(44.5f, "Custom angle")]
     public void Angles_get_their_name(float angle, string name) =>
-        Assert.Equal(name, GradientDirection.Of(Graded(false, angle)).Name);
+        Assert.Equal(name, GradientDirection.Of(angle, false).Name);
 
     [Theory]
     [InlineData("Left to right", 0, 50, 299, 50)]
@@ -129,11 +128,57 @@ public class BackgroundTests
     [InlineData("Circle", 150, 50, 299, 99)]
     public void Directions_go_where_they_say(string name, int fromX, int fromY, int toX, int toY)
     {
-        var doc = Graded(false);
-        GradientDirection.All.Single(d => d.Name == name).ApplyTo(doc);
-        using var drawn = Draw(doc);
-        Near(SKColors.Red, drawn.GetPixel(fromX, fromY));
-        Near(SKColors.Blue, drawn.GetPixel(toX, toY));
+        var direction = GradientDirection.All.Single(d => d.Name == name);
+        var background = Graded(direction.Radial, direction.Angle ?? 0);
+        // A rectangle over the whole canvas goes the same way.
+        var shape = new Document { Width = 300, Height = 100, Shapes = { new Shape
+        {
+            Width = 300, Height = 100, Fill = "#FF0000", Fill2 = "#0000FF", GradientAngle = direction.Angle ?? 0, GradientRadial = direction.Radial
+        } } };
+        foreach (var doc in new[] { background, shape })
+        {
+            using var drawn = Draw(doc);
+            Near(SKColors.Red, drawn.GetPixel(fromX, fromY));
+            Near(SKColors.Blue, drawn.GetPixel(toX, toY));
+        }
+    }
+
+    [Fact]
+    public void A_circle_in_an_ellipse_reaches_its_edge()
+    {
+        using var drawn = Draw(new Document { Width = 300, Height = 100, Shapes = { new Shape
+        {
+            Kind = ShapeKind.Ellipse, Width = 300, Height = 100, Fill = "#FF0000", Fill2 = "#0000FF", GradientRadial = true
+        } } });
+        Near(SKColors.Red, drawn.GetPixel(150, 50));
+        Near(SKColors.Blue, drawn.GetPixel(297, 50), 8);
+    }
+
+    [Theory]
+    [InlineData(ShapeKind.Rectangle)]
+    [InlineData(ShapeKind.Ellipse)]
+    [InlineData(ShapeKind.Star)] // its outline is smaller than its box
+    [InlineData(ShapeKind.Text)]
+    public void Shapes_with_a_circle_look_the_same_in_svg(ShapeKind kind)
+    {
+        var doc = new Document { Width = 300, Height = 100, Background = "#FFFFFF", Shapes = { new Shape
+        {
+            Kind = kind, Text = "Hi", X = 60, Y = 10, Width = 180, Height = 80, Rotation = 10, Fill = "#FF0000", Fill2 = "#0000FF", GradientRadial = true
+        } } };
+        var svg = SvgFile.Write(doc);
+        Assert.Contains("<radialGradient id=\"g0\"", svg);
+        using var ours = Draw(doc);
+        using var theirs = Draw(new Document { Width = 300, Height = 100, Shapes = { SvgImport.AsGraphic(svg, 300, 100) } });
+        int inside = 0, different = 0;
+        for (int x = 0; x < 300; x++)
+            for (int y = 0; y < 100; y++)
+            {
+                SKColor a = ours.GetPixel(x, y), b = theirs.GetPixel(x, y);
+                if (a.Green < 10) inside++; // the gradient itself has no green, the white around it does
+                if (Math.Abs(a.Red - b.Red) + Math.Abs(a.Green - b.Green) + Math.Abs(a.Blue - b.Blue) > 24) different++;
+            }
+        Assert.True(inside > 1000, $"{inside} pixels inside");
+        Assert.InRange(different, 0, inside / 50); // edges may be smoothed a little differently
     }
 
     [Fact]
