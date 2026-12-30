@@ -23,6 +23,16 @@ public static class Renderer
         if (background && Colors.TryParse(doc.Background, out var bg))
         {
             using var paint = new SKPaint { Color = bg };
+            if (Colors.TryParse(doc.Background2, out var second))
+            {
+                var (a, b) = GradientLine(doc.Width, doc.Height, doc.BackgroundAngle);
+                var colors = new[] { bg, second };
+                paint.Color = SKColors.Black;
+                // Radial: made in a 1 x 1 square and stretched to the canvas, as SVG does it.
+                paint.Shader = doc.BackgroundRadial
+                    ? SKShader.CreateRadialGradient(new SKPoint(.5f, .5f), RadialReach, colors, null, SKShaderTileMode.Clamp, SKMatrix.CreateScale(doc.Width, doc.Height))
+                    : SKShader.CreateLinearGradient(a, b, colors, null, SKShaderTileMode.Clamp);
+            }
             canvas.DrawRect(SKRect.Create(doc.Width, doc.Height), paint);
         }
         foreach (var s in doc.Shapes) Draw(canvas, s);
@@ -51,13 +61,16 @@ public static class Renderer
         return o as SKSvg;
     }
 
-    /// <summary>Gradient end points across the shape's box.</summary>
-    public static (SKPoint, SKPoint) GradientLine(Shape s)
+    /// <summary>From the centre of a 1 x 1 square to its corners: how far a radial background goes.</summary>
+    public const float RadialReach = .707107f;
+
+    /// <summary>Gradient end points across a box: the shape's, or the canvas for the background.</summary>
+    public static (SKPoint, SKPoint) GradientLine(float width, float height, float angle)
     {
-        double a = s.GradientAngle * Math.PI / 180;
+        double a = angle * Math.PI / 180;
         float dx = (float)Math.Cos(a), dy = (float)Math.Sin(a);
-        float half = (Math.Abs(dx) * s.Width + Math.Abs(dy) * s.Height) / 2;
-        var c = new SKPoint(s.Width / 2, s.Height / 2);
+        float half = (Math.Abs(dx) * width + Math.Abs(dy) * height) / 2;
+        var c = new SKPoint(width / 2, height / 2);
         return (new SKPoint(c.X - dx * half, c.Y - dy * half), new SKPoint(c.X + dx * half, c.Y + dy * half));
     }
 
@@ -106,7 +119,7 @@ public static class Renderer
         fill.Color = Colors.Parse(s.Fill);
         if (hasFill && Colors.TryParse(s.Fill2, out var second))
         {
-            var (a, b) = GradientLine(s);
+            var (a, b) = GradientLine(s.Width, s.Height, s.GradientAngle);
             fill.Color = SKColors.Black;
             fill.Shader = SKShader.CreateLinearGradient(a, b, new[] { Colors.Parse(s.Fill), second }, null, SKShaderTileMode.Clamp);
         }

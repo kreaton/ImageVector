@@ -47,7 +47,7 @@ This document is for developers. It describes the design, the components and eve
 |---|---|---|
 | `ShapeKind` | `Model.cs` | The kinds of object: rectangle, ellipse, line, triangle, polygon, star, heart, arrow, path, text, image, SVG graphic |
 | `Shape` | `Model.cs` | One object: position, colours, outline, and the settings of its kind. `DisplayName` is its layer name; `SameAs` compares everything that is saved |
-| `Document` | `Model.cs` | Canvas size, background and shapes. JSON in and out, `Clone`, `SameAs`, and `NameNew`, which hands out "Rectangle 1", "Rectangle 2" and so on |
+| `Document` | `Model.cs` | Canvas size, background (one colour, or a linear or radial gradient) and shapes. JSON in and out, `Clone`, `SameAs`, and `NameNew`, which hands out "Rectangle 1", "Rectangle 2" and so on |
 | `Geometry` | `Geometry.cs` | Outlines, transforms, bounds, hit testing, and combining shapes (union, subtract, intersect, exclude) |
 | `Piece` | `TextLayout.cs` | One filled area of a shape: a path with an optional colour of its own, or a picture |
 | `TextLayout` | `TextLayout.cs` | Turns text into outlines at a reference size of 100, with font fallback for emoji and other scripts. Results are cached |
@@ -108,5 +108,6 @@ Kinds are saved by name, so never rename one. Older versions of the app can't op
 |---|---|
 | `SvgImportTests` | Imported and saved SVGs look like the original, hidden objects stay hidden, linked pictures are reported, and no SVG contacts a server |
 | `EditorTests` | Undo and redo around clicks and drags and when they are offered, unsaved changes, and text with broken characters |
+| `BackgroundTests` | A graded background looks the same in PNG, ICO and SVG, is saved, copied and undone, and older files open unchanged |
 
 The import tests compare pictures: they draw the imported shapes and the original SVG and count the pixels that differ.

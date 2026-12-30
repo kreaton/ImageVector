@@ -312,12 +312,17 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         return Row(label, box);
     }
 
-    private void Check(string label, bool value, Action<bool> set)
+    private CheckBox Check(string label, bool value, Action<bool> set)
     {
         var box = new CheckBox { Content = label, IsChecked = value, Margin = new Thickness(80, 3, 0, 3) };
-        box.Click += (_, _) => _editor.Apply(() => set(box.IsChecked == true));
+        // Not Click: screen readers toggle the box without clicking it.
+        box.Checked += (_, _) => _editor.Apply(() => set(true));
+        box.Unchecked += (_, _) => _editor.Apply(() => set(false));
         Props.Children.Add(box);
+        return box;
     }
+
+    private static Visibility When(bool useful) => useful ? Visibility.Visible : Visibility.Collapsed;
 
     private void BuildProperties()
     {
@@ -332,7 +337,20 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
             size.Click += (_, _) => Run(ResizeCanvas);
             Row("Size", size);
             System.Windows.Automation.AutomationProperties.SetName(size, $"Canvas size, {doc.Width:0} by {doc.Height:0} pixels, change");
-            Color("Background", doc.Background, v => _editor.Doc.Background = v);
+            FrameworkElement? gradient = null, radial = null, angle = null;
+            void ShowUseful() // as for the shapes' colours below
+            {
+                var d = _editor.Doc;
+                bool graded = d.Background != null && d.Background2 != null;
+                gradient!.Visibility = When(d.Background != null);
+                radial!.Visibility = When(graded);
+                angle!.Visibility = When(graded && !d.BackgroundRadial);
+            }
+            Color("Background", doc.Background, v => { _editor.Doc.Background = v; ShowUseful(); });
+            gradient = Color("Gradient to", doc.Background2, v => { _editor.Doc.Background2 = v; ShowUseful(); });
+            radial = Check("From the centre (radial)", doc.BackgroundRadial, v => { _editor.Doc.BackgroundRadial = v; ShowUseful(); });
+            angle = Number("Angle°", doc.BackgroundAngle, v => _editor.Doc.BackgroundAngle = v, -360, 360);
+            ShowUseful();
             Header("New shapes");
             var fill = new ColorPicker { Value = _style.Fill }; fill.Picked += v => _style.Fill = v; Row("Fill", fill);
             var stroke = new ColorPicker { Value = _style.Stroke }; stroke.Picked += v => _style.Stroke = v; Row("Outline", stroke);
@@ -400,7 +418,6 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
             {
                 var drawn = _editor.Selected.Where(x => x.Kind is not (ShapeKind.Image or ShapeKind.Svg)).ToList();
                 var filled = drawn.Where(x => x.Kind != ShapeKind.Line && x.Fill != null).ToList();
-                static Visibility When(bool useful) => useful ? Visibility.Visible : Visibility.Collapsed;
                 gradient!.Visibility = When(filled.Count > 0);
                 angle!.Visibility = When(filled.Any(x => x.Fill2 != null));
                 thickness!.Visibility = When(drawn.Any(x => x.Stroke != null));
@@ -560,7 +577,7 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
     private void ExportPng()
     {
         var d = _editor.Doc;
-        var size = Dialogs.AskSize(this, "Export PNG", d.Width, d.Height, "Include background colour", d.Background != null);
+        var size = Dialogs.AskSize(this, "Export PNG", d.Width, d.Height, "Include background", d.Background != null);
         if (size is not { } v) return;
         var dialog = new SaveFileDialog { Filter = "PNG|*.png", DefaultExt = ".png", FileName = BaseName + ".png" };
         if (dialog.ShowDialog(this) == true) WriteSafely(dialog.FileName, Raster.Png(d, v.W, v.H, v.Option));

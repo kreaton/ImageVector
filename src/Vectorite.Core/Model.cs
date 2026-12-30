@@ -92,6 +92,9 @@ public sealed class Document
     public float Width { get; set; } = 512;
     public float Height { get; set; } = 512;
     public string? Background { get; set; }     // null = transparent
+    public string? Background2 { get; set; }    // set => gradient Background -> Background2
+    public float BackgroundAngle { get; set; } = 90;
+    public bool BackgroundRadial { get; set; }  // from the centre to the corners; the angle is not used
     public List<Shape> Shapes { get; set; } = new();
 
     /// <summary>Set by the SVG import when gradients were replaced by a single colour.</summary>
@@ -105,11 +108,13 @@ public sealed class Document
     public Document Clone() => new()
     {
         Width = Width, Height = Height, Background = Background,
+        Background2 = Background2, BackgroundAngle = BackgroundAngle, BackgroundRadial = BackgroundRadial,
         Shapes = Shapes.Select(s => s.Clone()).ToList()
     };
 
     public bool SameAs(Document other) =>
         Width == other.Width && Height == other.Height && Background == other.Background &&
+        Background2 == other.Background2 && BackgroundAngle == other.BackgroundAngle && BackgroundRadial == other.BackgroundRadial &&
         Shapes.Count == other.Shapes.Count && Shapes.Zip(other.Shapes).All(x => x.First.SameAs(x.Second));
 
     /// <summary>
