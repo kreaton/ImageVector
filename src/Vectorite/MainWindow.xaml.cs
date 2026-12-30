@@ -318,6 +318,8 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         return row;
     }
 
+    private static ColorPicker Picker(DockPanel row) => row.Children.OfType<ColorPicker>().Single();
+
     private DockPanel Color(string label, string? value, Action<string?> set)
     {
         var picker = new ColorPicker { Value = value };
@@ -406,16 +408,28 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
             size.Click += (_, _) => Run(ResizeCanvas);
             Row("Size", size);
             System.Windows.Automation.AutomationProperties.SetName(size, $"Canvas size, {doc.Width:0} by {doc.Height:0} pixels, change");
-            FrameworkElement? gradient = null;
+            // Both colours always show, so that the gradient is easy to find; a gradient needs both, so each keeps the other in step.
+            ColorPicker? first = null, second = null;
             Action<bool>? showDirection = null;
-            void ShowUseful() // as for the shapes' colours below
+            void ShowUseful()
             {
                 var d = _editor.Doc;
-                gradient!.Visibility = When(d.Background != null);
+                first!.Value = d.Background;
+                second!.Value = d.Background == null ? null : d.Background2;
                 showDirection!(d.Background != null && d.Background2 != null);
             }
-            Color("Background", doc.Background, v => { _editor.Doc.Background = v; ShowUseful(); });
-            gradient = Color("Gradient to", doc.Background2, v => { _editor.Doc.Background2 = v; ShowUseful(); });
+            first = Picker(Color("Background", doc.Background, v =>
+            {
+                _editor.Doc.Background = v;
+                if (v == null) _editor.Doc.Background2 = null;
+                ShowUseful();
+            }));
+            second = Picker(Color("Gradient to", doc.Background2, v =>
+            {
+                if (v != null) _editor.Doc.Background ??= "#FFFFFF";
+                _editor.Doc.Background2 = v;
+                ShowUseful();
+            }));
             showDirection = Direction(() => (_editor.Doc.BackgroundAngle, _editor.Doc.BackgroundRadial),
                 (angle, radial) => (_editor.Doc.BackgroundAngle, _editor.Doc.BackgroundRadial) = (angle, radial));
             ShowUseful();
