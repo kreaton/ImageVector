@@ -37,7 +37,7 @@ The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) 
 - Layers: drag them up or down in the list or use the arrow buttons above it. New ones are named "Rectangle 1", "Rectangle 2" and so on; double-click a layer or press F2 to rename it
 - Icon preview: a window with the drawing at its real icon sizes, 16 to 256 px, on light and dark, that follows your changes
 - Fills, two-colour gradients at any angle, outlines and opacity. The colour picker has a palette, an eyedropper that picks from anywhere on the screen, hue, saturation, brightness, transparency and hex, and new shapes get the colours you picked last. The angle and the outline thickness appear once there is a gradient or an outline
-- Canvas background: transparent, one colour, or a two-colour gradient, either straight at any angle or from the centre outwards (radial). Click an empty part of the canvas to see its settings; **Gradient to** appears once there is a background colour. Every export includes it, SVG as a real gradient
+- Canvas background: transparent, one colour, or a two-colour gradient, with a **Direction** list: left, right, up, down, the four diagonals, a circle from the centre outwards, or an angle of your own. Click an empty part of the canvas to see its settings; **Gradient to** appears once there is a background colour, and **Direction** once there is a second one. Every export includes it, SVG as a real gradient
 - Grid, and snapping to objects and the grid
 - Import images, SVG files and icons. Simple SVG shapes become editable, with gradients replaced by a single colour (Vectorite tells you when it does this); files using text, CSS, clipping or overlapping see-through groups are placed as one scalable graphic that you can move, resize and rotate. Pictures an SVG links to on the internet or in other files are never fetched
 - Save as SVG; export a PNG at any size, a multi-size `.ico`, or a PNG set for app icons; copy the canvas to the clipboard as PNG
@@ -97,7 +97,7 @@ The app is built with WPF on .NET 10. Drawing, text and export use SkiaSharp, an
 | `src/Vectorite.Core` | The document model, geometry, colours, text layout and colour fonts, rendering, PNG and ICO export, SVG save and import. No WPF |
 | `src/Vectorite/MainWindow` | Title bar with the menu and tools, the property panel, commands and keyboard shortcuts; the layer list is in `MainWindow.Layers.cs` |
 | `src/Vectorite/CanvasView`, `Editor` | The drawing canvas with its tools, and the selection and undo history |
-| `src/Vectorite/ColorPicker`, `ScreenColorPicker`, `Dialogs`, `EmojiWindow`, `IconPreviewWindow` | The colour picker, its screen eyedropper, the New and export dialogs, the emoji picker, the icon preview |
+| `src/Vectorite/ColorPicker`, `ScreenColorPicker`, `GradientDirection`, `Dialogs`, `EmojiWindow`, `IconPreviewWindow` | The colour picker, its screen eyedropper, the background's gradient directions, the New and export dialogs, the emoji picker, the icon preview |
 | `src/Vectorite.Tests` | xUnit tests: SVG import, undo and redo, saving, backgrounds, text |
 | `src/Vectorite/AboutWindow`, `BuildInfo`, `Updater`, `Program` | About, version stamping, background updates and Velopack's start-up hook |
 

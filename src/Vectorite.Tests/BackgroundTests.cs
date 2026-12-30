@@ -95,6 +95,48 @@ public class BackgroundTests
     }
 
     [Fact]
+    public void Every_direction_is_recognised_again_and_custom_keeps_the_angle()
+    {
+        foreach (var direction in GradientDirection.All.Where(d => d != GradientDirection.Custom))
+        {
+            var doc = Graded(!direction.Radial, 30);
+            direction.ApplyTo(doc);
+            Assert.Equal(direction, GradientDirection.Of(SvgFile.Read(SvgFile.Write(doc))));
+        }
+        var circle = Graded(true, 30);
+        GradientDirection.Custom.ApplyTo(circle);
+        Assert.Equal((false, 30f), (circle.BackgroundRadial, circle.BackgroundAngle));
+    }
+
+    [Theory]
+    [InlineData(0, "Left to right")]
+    [InlineData(-90, "Bottom to top")]
+    [InlineData(360, "Left to right")]
+    [InlineData(-315, "To bottom right")]
+    [InlineData(44.5f, "Custom angle")]
+    public void Angles_get_their_name(float angle, string name) =>
+        Assert.Equal(name, GradientDirection.Of(Graded(false, angle)).Name);
+
+    [Theory]
+    [InlineData("Left to right", 0, 50, 299, 50)]
+    [InlineData("Right to left", 299, 50, 0, 50)]
+    [InlineData("Top to bottom", 150, 0, 150, 99)]
+    [InlineData("Bottom to top", 150, 99, 150, 0)]
+    [InlineData("To bottom right", 0, 0, 299, 99)]
+    [InlineData("To bottom left", 299, 0, 0, 99)]
+    [InlineData("To top right", 0, 99, 299, 0)]
+    [InlineData("To top left", 299, 99, 0, 0)]
+    [InlineData("Circle", 150, 50, 299, 99)]
+    public void Directions_go_where_they_say(string name, int fromX, int fromY, int toX, int toY)
+    {
+        var doc = Graded(false);
+        GradientDirection.All.Single(d => d.Name == name).ApplyTo(doc);
+        using var drawn = Draw(doc);
+        Near(SKColors.Red, drawn.GetPixel(fromX, fromY));
+        Near(SKColors.Blue, drawn.GetPixel(toX, toY));
+    }
+
+    [Fact]
     public void Drawings_from_before_gradients_open_unchanged()
     {
         var json = JsonNode.Parse(new Document { Background = "#FF0000" }.ToJson())!.AsObject();

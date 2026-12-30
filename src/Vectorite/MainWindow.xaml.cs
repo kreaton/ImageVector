@@ -312,14 +312,13 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         return Row(label, box);
     }
 
-    private CheckBox Check(string label, bool value, Action<bool> set)
+    private void Check(string label, bool value, Action<bool> set)
     {
         var box = new CheckBox { Content = label, IsChecked = value, Margin = new Thickness(80, 3, 0, 3) };
         // Not Click: screen readers toggle the box without clicking it.
         box.Checked += (_, _) => _editor.Apply(() => set(true));
         box.Unchecked += (_, _) => _editor.Apply(() => set(false));
         Props.Children.Add(box);
-        return box;
     }
 
     private static Visibility When(bool useful) => useful ? Visibility.Visible : Visibility.Collapsed;
@@ -337,20 +336,35 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
             size.Click += (_, _) => Run(ResizeCanvas);
             Row("Size", size);
             System.Windows.Automation.AutomationProperties.SetName(size, $"Canvas size, {doc.Width:0} by {doc.Height:0} pixels, change");
-            FrameworkElement? gradient = null, radial = null, angle = null;
+            FrameworkElement? gradient = null, direction = null, angle = null;
+            var directions = new ComboBox { ItemsSource = GradientDirection.All, SelectedItem = GradientDirection.Of(doc) };
             void ShowUseful() // as for the shapes' colours below
             {
                 var d = _editor.Doc;
                 bool graded = d.Background != null && d.Background2 != null;
                 gradient!.Visibility = When(d.Background != null);
-                radial!.Visibility = When(graded);
-                angle!.Visibility = When(graded && !d.BackgroundRadial);
+                direction!.Visibility = When(graded);
+                angle!.Visibility = When(graded && Equals(directions.SelectedItem, GradientDirection.Custom));
             }
             Color("Background", doc.Background, v => { _editor.Doc.Background = v; ShowUseful(); });
             gradient = Color("Gradient to", doc.Background2, v => { _editor.Doc.Background2 = v; ShowUseful(); });
-            radial = Check("From the centre (radial)", doc.BackgroundRadial, v => { _editor.Doc.BackgroundRadial = v; ShowUseful(); });
-            angle = Number("Angle°", doc.BackgroundAngle, v => _editor.Doc.BackgroundAngle = v, -360, 360);
+            direction = Row("Direction", directions);
+            DockPanel Angle() => Number("Angle°", _editor.Doc.BackgroundAngle, v => _editor.Doc.BackgroundAngle = v, -360, 360);
+            angle = Angle();
             ShowUseful();
+            directions.SelectionChanged += (_, _) =>
+            {
+                if (directions.SelectedItem is not GradientDirection chosen) return;
+                // Custom changes nothing by itself, except that a circle becomes straight.
+                if (chosen != GradientDirection.Custom || _editor.Doc.BackgroundRadial) _editor.Apply(() => chosen.ApplyTo(_editor.Doc));
+                // The angle may have changed: a new field, in the same place, shows it.
+                int at = Props.Children.IndexOf(angle);
+                Props.Children.RemoveAt(at);
+                angle = Angle();
+                Props.Children.Remove(angle);
+                Props.Children.Insert(at, angle);
+                ShowUseful();
+            };
             Header("New shapes");
             var fill = new ColorPicker { Value = _style.Fill }; fill.Picked += v => _style.Fill = v; Row("Fill", fill);
             var stroke = new ColorPicker { Value = _style.Stroke }; stroke.Picked += v => _style.Stroke = v; Row("Outline", stroke);

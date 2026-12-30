@@ -72,6 +72,7 @@ This document is for developers. It describes the design, the components and eve
 | `CanvasView` | `CanvasView.cs` | The drawing surface: zoom and pan, drawing new shapes, the pen, moving, resizing, rotating, snapping |
 | `ColorPicker` | `ColorPicker.cs` | A colour button with a palette, sliders and hex |
 | `ScreenColorPicker` | `ScreenColorPicker.cs` | The eyedropper: covers all monitors with a still picture of the screen and returns the colour that was clicked |
+| `GradientDirection` | `GradientDirection.cs` | The named directions of a graded background, with a sample of each. A drawing stores only the angle and whether it is radial |
 | `Dialogs` | `Dialogs.cs` | Asks for a size (new drawing, canvas, PNG export) or for icon sizes |
 | `EmojiWindow` | `EmojiWindow.cs` | The emoji picker; stays open so you can insert several |
 | `IconPreviewWindow` | `IconPreviewWindow.cs` | The drawing at every icon size, on light and dark, following your changes |
@@ -108,6 +109,6 @@ Kinds are saved by name, so never rename one. Older versions of the app can't op
 |---|---|
 | `SvgImportTests` | Imported and saved SVGs look like the original, hidden objects stay hidden, linked pictures are reported, and no SVG contacts a server |
 | `EditorTests` | Undo and redo around clicks and drags and when they are offered, unsaved changes, and text with broken characters |
-| `BackgroundTests` | A graded background looks the same in PNG, ICO and SVG, is saved, copied and undone, and older files open unchanged |
+| `BackgroundTests` | A graded background looks the same in PNG, ICO and SVG, is saved, copied and undone, older files open unchanged, and its direction gets the right name |
 
 The import tests compare pictures: they draw the imported shapes and the original SVG and count the pixels that differ.

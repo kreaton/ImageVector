@@ -9,6 +9,13 @@
         <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
     <Window.Resources>
+        <!-- The background's Direction list: a small sample and the name -->
+        <DataTemplate DataType="{x:Type local:GradientDirection}">
+            <StackPanel Orientation="Horizontal">
+                <Border Width="16" Height="16" CornerRadius="2" Margin="0,0,6,0" Background="{Binding Preview, Mode=OneTime}" />
+                <TextBlock Text="{Binding Name, Mode=OneTime}" VerticalAlignment="Center" />
+            </StackPanel>
+        </DataTemplate>
         <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
         <!-- Dark navy at the left, graded to a blue that white text still reads well on (4.5:1 or better) -->
         <LinearGradientBrush x:Key="TitleBarBrush" StartPoint="0,0" EndPoint="1,0">
