@@ -191,9 +191,13 @@ public sealed class Editor
         });
     }
 
+    /// <summary>False for pictures and lines, which have no area to combine.</summary>
+    public static bool CanCombine(Shape s) => s.Kind is not (ShapeKind.Image or ShapeKind.Svg or ShapeKind.Line);
+
+    /// <summary>Replaces the selected shapes with one, in the style of the lowest. Pictures and lines are left as they are.</summary>
     public bool Combine(SKPathOp op)
     {
-        var sel = Selected.Where(s => s.Kind is not (ShapeKind.Image or ShapeKind.Svg or ShapeKind.Line)).ToList();
+        var sel = Selected.Where(CanCombine).ToList();
         var result = Geometry.Combine(sel, op);
         if (result == null) return false;
         result.GroupId = null;

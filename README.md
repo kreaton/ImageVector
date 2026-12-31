@@ -33,7 +33,7 @@ The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) 
 - Pen: click for corners, drag for curves, click the first point to close, Enter to finish an open line
 - Bend a line: drag the round handle in its middle, and back to make it straight again
 - Change curves: double-click a line or a pen drawing (or press N) to see its points. Drag the line itself to bend it, or drag a point or its handles. Double-click the line to add a point, or a point to switch it between round and corner; Del removes the selected point. Shapes you have combined can be changed the same way
-- Combine shapes: union, subtract, intersect, exclude
+- Combine shapes: join into one, subtract, intersect, exclude. To join, select two or more layers with Ctrl or Shift, right-click them and choose **Join into one shape**; they don't have to touch, and the new shape gets the colours of the lowest one
 - Align left, centre, right, top, middle or bottom; one object (or one group) aligns to the canvas
 - Group and ungroup, bring forward and send back, flip and rotate
 - Layers: drag them up or down in the list or use the arrow buttons above it. New ones are named "Rectangle 1", "Rectangle 2" and so on; double-click a layer or press F2 to rename it

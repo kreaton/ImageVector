@@ -67,7 +67,7 @@ This document is for developers. It describes the design, the components and eve
 | `App` | `App.xaml(.cs)` | Loads the theme, opens the main window, shows unexpected errors |
 | (styles) | `Theme.xaml` | The look of the controls in every window: colours, buttons, fields, lists, sliders and tabs. The title bar's own styles are in `MainWindow.xaml` |
 | `MainWindow` | `MainWindow.xaml(.cs)` | Title bar with menu and tools, tool panel, property panel, file commands, clipboard and keyboard shortcuts |
-| `MainWindow` | `MainWindow.Layers.cs` | The layer list: selecting, renaming, and moving by button or by dragging |
+| `MainWindow` | `MainWindow.Layers.cs` | The layer list: selecting, renaming, moving by button or by dragging, and the right-click menu |
 | `Editor` | `Editor.cs` | The open document, the selection, undo and redo, unsaved changes, and the editing commands: order, align, group, combine, resize the canvas |
 | `Tool` | `CanvasView.cs` | The tools in the tool panel |
 | `CanvasView` | `CanvasView.cs` | The drawing surface: zoom and pan, drawing new shapes, the pen, editing points, moving, resizing, rotating, snapping |

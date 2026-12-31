@@ -92,7 +92,7 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
             Item("Group", () => _editor.Group(true), "Ctrl+G"), Item("Ungroup", () => _editor.Group(false), "Ctrl+Shift+G"), Line(),
             Item("Flip horizontal", () => Change(s => s.FlipX = !s.FlipX)), Item("Flip vertical", () => Change(s => s.FlipY = !s.FlipY))));
         MainMenu.Items.Add(Menu("_Combine",
-            Item("Union (merge)", () => Combine(SKPathOp.Union)), Item("Subtract upper from lowest", () => Combine(SKPathOp.Difference)),
+            Item("_Join into one shape (union)", () => Combine(SKPathOp.Union)), Item("Subtract upper from lowest", () => Combine(SKPathOp.Difference)),
             Item("Intersect", () => Combine(SKPathOp.Intersect)), Item("Exclude overlap", () => Combine(SKPathOp.Xor))));
         MainMenu.Items.Add(Menu("_View",
             Item("Zoom in", () => Canvas.ZoomBy(1.25f), "Ctrl++"), Item("Zoom out", () => Canvas.ZoomBy(.8f), "Ctrl+-"),
@@ -802,7 +802,7 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
 
     private void OnKey(object sender, KeyEventArgs e)
     {
-        if (Keyboard.FocusedElement is MenuItem) return; // leave Esc and arrows to an open menu
+        if (Keyboard.FocusedElement is MenuItem or System.Windows.Controls.ContextMenu) return; // leave Esc and arrows to an open menu
         var mods = Keyboard.Modifiers;
         bool ctrl = (mods & ModifierKeys.Control) != 0, shift = (mods & ModifierKeys.Shift) != 0;
         bool typing = Keyboard.FocusedElement is TextBoxBase or ComboBox or ComboBoxItem;

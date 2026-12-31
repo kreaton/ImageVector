@@ -117,4 +117,46 @@ public class EditorTests
             Assert.Single(SvgFile.Read(SvgFile.Write(doc)).Shapes);
         }
     }
+
+    [Fact]
+    public void Joining_makes_one_shape_in_the_style_of_the_lowest_and_leaves_lines_alone()
+    {
+        var editor = new Editor();
+        editor.Load(new Document
+        {
+            Width = 100, Height = 100,
+            Shapes =
+            {
+                new Shape { X = 0, Y = 0, Width = 20, Height = 20, Fill = "#FF0000" },
+                new Shape { X = 10, Y = 10, Width = 20, Height = 20, Fill = "#00FF00", Kind = ShapeKind.Ellipse },
+                new Shape { Kind = ShapeKind.Line, X = 0, Y = 90, Width = 50, Height = 0, Stroke = "#000000" },
+                new Shape { X = 70, Y = 70, Width = 20, Height = 20, Fill = "#0000FF" }, // touches neither
+            }
+        });
+        var before = editor.Doc.Clone();
+        editor.Select([.. editor.Doc.Shapes]);
+
+        Assert.True(editor.Combine(SKPathOp.Union));
+
+        Assert.Equal(new[] { ShapeKind.Path, ShapeKind.Line }, editor.Doc.Shapes.Select(s => s.Kind));
+        var joined = Assert.Single(editor.Selected);
+        Assert.Equal("#FF0000", joined.Fill);
+        Assert.Equal((0f, 0f, 90f, 90f), (joined.X, joined.Y, joined.Width, joined.Height));
+        using var image = SKBitmap.Decode(Raster.Png(SvgFile.Read(SvgFile.Write(editor.Doc)), 100, 100));
+        foreach (var (x, y) in new[] { (5, 5), (25, 20), (80, 80) }) Assert.Equal(new SKColor(255, 0, 0), image.GetPixel(x, y));
+        Assert.Equal(0, image.GetPixel(50, 50).Alpha);
+
+        editor.Undo();
+        Assert.True(editor.Doc.SameAs(before));
+    }
+
+    [Fact]
+    public void Joining_needs_two_shapes_with_an_area()
+    {
+        var editor = WithShape(out var shape);
+        editor.Add(new Shape { Kind = ShapeKind.Line, Width = 50 });
+        editor.Select([.. editor.Doc.Shapes]);
+        Assert.False(editor.Combine(SKPathOp.Union));
+        Assert.Equal(2, editor.Doc.Shapes.Count);
+    }
 }

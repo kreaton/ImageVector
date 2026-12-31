@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using SkiaSharp;
 
 namespace Vectorite;
 
@@ -39,6 +40,43 @@ public partial class MainWindow
         Layers.DragOver += LayerDragOver;
         Layers.DragLeave += (_, _) => DropLine.Visibility = Visibility.Collapsed;
         Layers.Drop += LayerDrop;
+        BuildLayerMenu();
+    }
+
+    /// <summary>The right-click menu. Right-clicking a row that isn't selected selects it first; the list box does that.</summary>
+    private void BuildLayerMenu()
+    {
+        var menu = new ContextMenu();
+        MenuItem Item(string header, Action action, string gesture = "")
+        {
+            var m = new MenuItem { Header = header, InputGestureText = gesture };
+            m.Click += (_, _) => Command(action);
+            menu.Items.Add(m);
+            return m;
+        }
+
+        var join = Item("_Join into one shape", () => Combine(SKPathOp.Union));
+        join.ToolTip = "Select two or more shapes or texts first (not images or lines). The new shape gets the colours of the lowest one.";
+        ToolTipService.SetShowOnDisabled(join, true);
+        menu.Items.Add(new Separator());
+        var group = Item("_Group", () => _editor.Group(true), "Ctrl+G");
+        var ungroup = Item("_Ungroup", () => _editor.Group(false), "Ctrl+Shift+G");
+        menu.Items.Add(new Separator());
+        // Later: the closing menu gives the focus back to the list, which would end the renaming at once.
+        var rename = Item("_Rename", () => Dispatcher.BeginInvoke(RenameLayer, System.Windows.Threading.DispatcherPriority.Background), "F2");
+        Item("_Duplicate", Duplicate, "Ctrl+D");
+        Item("De_lete", _editor.Delete, "Del");
+
+        Layers.ContextMenu = menu;
+        Layers.ContextMenuOpening += (_, e) =>
+        {
+            var selected = _editor.Selected;
+            if (selected.Count == 0) { e.Handled = true; return; }
+            join.IsEnabled = selected.Count(Editor.CanCombine) > 1;
+            group.IsEnabled = selected.Count > 1;
+            ungroup.IsEnabled = selected.Any(s => s.GroupId != null);
+            rename.IsEnabled = selected.Count == 1;
+        };
     }
 
     // ---------- contents and selection ----------
