@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Vectorite.Core;
 
 namespace Vectorite;
@@ -20,6 +21,7 @@ public sealed class EmojiWindow : Window
     };
 
     private static readonly Dictionary<string, BitmapImage> Thumbnails = new();
+    private bool _closed;
     public event Action<string>? Picked;
 
     public EmojiWindow()
@@ -30,18 +32,18 @@ public sealed class EmojiWindow : Window
         ShowInTaskbar = false;
 
         var tabs = new TabControl();
-        foreach (var (name, items) in Sets)
+        foreach (var (name, _) in Sets)
         {
             var wrap = new WrapPanel();
             var tab = new TabItem { Header = name, Content = new ScrollViewer { Content = wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
-            tab.Loaded += (_, _) => Fill(wrap, items);
-            tab.IsVisibleChanged += (_, _) => Fill(wrap, items);
             tabs.Items.Add(tab);
         }
         tabs.SelectionChanged += (_, _) =>
         {
             if (tabs.SelectedItem is TabItem { Content: ScrollViewer { Content: WrapPanel w } }) Fill(w, Sets[tabs.SelectedIndex].Items);
         };
+        Fill((WrapPanel)((ScrollViewer)((TabItem)tabs.Items[0]).Content).Content, Sets[0].Items);
+        Closed += (_, _) => _closed = true;
 
         var custom = new TextBox { Width = 220, ToolTip = "Press Win + . here for every emoji" };
         System.Windows.Automation.AutomationProperties.SetName(custom, "Any other emoji");
@@ -59,19 +61,32 @@ public sealed class EmojiWindow : Window
         Content = dock;
     }
 
-    private void Fill(WrapPanel wrap, string items)
+    /// <summary>
+    /// Adds a tab's buttons at once and draws their pictures a few at a time afterwards. Drawing them all while the
+    /// window opened held it up for seconds, and left it with a single chance to paint them.
+    /// </summary>
+    private async void Fill(WrapPanel wrap, string items)
     {
         if (wrap.Children.Count > 0) return;
+        var pictures = new List<(Image Image, string Emoji)>();
         foreach (var emoji in items.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
+            var picture = new Image();
+            pictures.Add((picture, emoji));
             var button = new Button
             {
-                Width = 42, Height = 42, Padding = new Thickness(4), ToolTip = emoji,
-                Content = new Image { Source = Thumbnail(emoji) }
+                Width = 42, Height = 42, Padding = new Thickness(4), ToolTip = emoji, Content = picture
             };
             System.Windows.Automation.AutomationProperties.SetName(button, emoji);
             button.Click += (_, _) => Picked?.Invoke(emoji);
             wrap.Children.Add(button);
+        }
+        foreach (var (image, emoji) in pictures)
+        {
+            // Below painting and input, so the window shows and answers clicks in between
+            if (!Thumbnails.ContainsKey(emoji)) await Dispatcher.Yield(DispatcherPriority.Background);
+            if (_closed) return;
+            image.Source = Thumbnail(emoji);
         }
     }
 
