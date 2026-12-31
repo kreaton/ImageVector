@@ -48,7 +48,8 @@ This document is for developers. It describes the design, the components and eve
 | `ShapeKind` | `Model.cs` | The kinds of object: rectangle, ellipse, line, triangle, polygon, star, heart, arrow, path, text, image, SVG graphic |
 | `Shape` | `Model.cs` | One object: position, colours, outline, and the settings of its kind. `DisplayName` is its layer name; `SameAs` compares everything that is saved |
 | `Document` | `Model.cs` | Canvas size, background (one colour, or a linear or radial gradient) and shapes. JSON in and out, `Clone`, `SameAs`, and `NameNew`, which hands out "Rectangle 1", "Rectangle 2" and so on |
-| `Geometry` | `Geometry.cs` | Outlines, transforms, bounds, hit testing, and combining shapes (union, subtract, intersect, exclude) |
+| `Geometry` | `Geometry.cs` | Outlines, transforms, bounds, hit testing, combining shapes (union, subtract, intersect, exclude), and giving a shape a new outline (`Reshape`) |
+| `PathNodes` | `PathNodes.cs` | A path as points and handles: find, bend, add, remove, round |
 | `Piece` | `TextLayout.cs` | One filled area of a shape: a path with an optional colour of its own, or a picture |
 | `TextLayout` | `TextLayout.cs` | Turns text into outlines at a reference size of 100, with font fallback for emoji and other scripts. Results are cached |
 | `ColorFont` | `ColorFont.cs` | Reads the colour layers of emoji fonts so that emoji become vectors (internal) |
@@ -69,7 +70,7 @@ This document is for developers. It describes the design, the components and eve
 | `MainWindow` | `MainWindow.Layers.cs` | The layer list: selecting, renaming, and moving by button or by dragging |
 | `Editor` | `Editor.cs` | The open document, the selection, undo and redo, unsaved changes, and the editing commands: order, align, group, combine, resize the canvas |
 | `Tool` | `CanvasView.cs` | The tools in the tool panel |
-| `CanvasView` | `CanvasView.cs` | The drawing surface: zoom and pan, drawing new shapes, the pen, moving, resizing, rotating, snapping |
+| `CanvasView` | `CanvasView.cs` | The drawing surface: zoom and pan, drawing new shapes, the pen, editing points, moving, resizing, rotating, snapping |
 | `ColorPicker` | `ColorPicker.cs` | A colour button with a palette, sliders and hex |
 | `ScreenColorPicker` | `ScreenColorPicker.cs` | The eyedropper: covers all monitors with a still picture of the screen and returns the colour that was clicked |
 | `GradientDirection` | `GradientDirection.cs` | The named directions of a gradient, for shapes and the background, with a sample of each. A drawing stores only the angle and whether it is radial |
@@ -87,6 +88,8 @@ This document is for developers. It describes the design, the components and eve
 **The property panel.** `BuildProperties` adds one row per setting. `Row` names each field after its label, so that screen readers can say it. Settings that would do nothing, such as the thickness of an outline that isn't there, are hidden by `ShowUseful`. It only hides the rows and doesn't rebuild them, because picking a colour can make one useful while the colour drop-down is still open.
 
 **A drag.** `CanvasView` changes the shapes directly while the mouse moves, starting from copies taken when the button went down. The undo step is stored at the first real change, so a plain click neither adds an undo step nor clears redo. `Changed` is raised once, when the button is released.
+
+**Editing points.** `PathNodes` is made from the shape's outline whenever it is needed and never kept, so undo and the property panel can't get out of step with it. A change goes back through `Geometry.Reshape`, which fits the box around the new outline; a line becomes a path.
 
 **Drawing.** `CanvasView.OnRender` → `Renderer.Draw` → `Geometry.Pieces` → Skia. The grid, guides, selection and handles are drawn on top by `CanvasView`.
 
@@ -109,6 +112,7 @@ Kinds are saved by name, so never rename one. Older versions of the app can't op
 |---|---|
 | `SvgImportTests` | Imported and saved SVGs look like the original, hidden objects stay hidden, linked pictures are reported, and no SVG contacts a server |
 | `EditorTests` | Undo and redo around clicks and drags and when they are offered, unsaved changes, and text with broken characters |
+| `PathNodesTests` | Points and handles: nothing moves that wasn't dragged, also in turned and flipped shapes; bending, adding, removing and rounding, with undo |
 | `BackgroundTests` | A graded background looks the same in PNG, ICO and SVG, is saved, copied and undone, older files open unchanged, directions get the right name, and shapes' gradients go the same way |
 
 The import tests compare pictures: they draw the imported shapes and the original SVG and count the pixels that differ.

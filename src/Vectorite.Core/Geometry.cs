@@ -131,6 +131,26 @@ public static class Geometry
         return s;
     }
 
+    /// <summary>True for shapes whose points can be changed one by one.</summary>
+    public static bool HasNodes(Shape s) => s.Kind is ShapeKind.Path or ShapeKind.Line;
+
+    /// <summary>
+    /// Gives a shape a new outline, drawn in the local coordinates of <paramref name="original"/>. The box is fitted
+    /// around it, and rotation and flips stay, so the parts that didn't change don't move. A line becomes a path.
+    /// </summary>
+    public static void Reshape(Shape s, Shape original, SKPath path)
+    {
+        var b = path.TightBounds;
+        var centre = Transform(original).MapPoint(b.MidX, b.MidY);
+        using var local = new SKPath();
+        path.Transform(SKMatrix.CreateTranslation(-b.Left, -b.Top), local);
+        if (s.Kind == ShapeKind.Line) s.Fill = s.Fill2 = null; // a line doesn't show its fill, a path would
+        s.Kind = ShapeKind.Path;
+        s.PathData = local.ToSvgPathData();
+        s.Width = s.PathWidth = b.Width; s.Height = s.PathHeight = b.Height;
+        s.X = centre.X - b.Width / 2; s.Y = centre.Y - b.Height / 2;
+    }
+
     /// <summary>A shape's filled area in document coordinates (text becomes its glyph outlines).</summary>
     public static SKPath DocumentPath(Shape s)
     {

@@ -13,7 +13,7 @@ public enum Tool { Select, Rectangle, Rounded, Ellipse, Line, Triangle, Polygon,
 /// <summary>The drawing surface: renders with Skia and handles selecting, moving, resizing and drawing.</summary>
 public sealed class CanvasView : FrameworkElement
 {
-    private enum Drag { None, Move, Resize, Rotate, Create, Marquee, Pan, PenHandle }
+    private enum Drag { None, Move, Resize, Rotate, Create, Marquee, Pan, PenHandle, Node, NodeHandle, Bend }
     private sealed record PenNode(SKPoint P, SKPoint Handle);
 
     public Editor Editor { get; set; } = null!;
@@ -25,7 +25,7 @@ public sealed class CanvasView : FrameworkElement
     public Tool Tool
     {
         get => _tool;
-        set { FinishPen(false); _tool = value; Cursor = value == Tool.Select ? Cursors.Arrow : Cursors.Cross; ToolChanged?.Invoke(); InvalidateVisual(); }
+        set { FinishPen(false); _tool = value; Cursor = value == Tool.Select ? Cursors.Arrow : Cursors.Cross; StopNodes(); ToolChanged?.Invoke(); InvalidateVisual(); }
     }
 
     public bool ShowGrid { get; set; }
@@ -44,6 +44,13 @@ public sealed class CanvasView : FrameworkElement
     private readonly List<PenNode> _pen = new();
     private float? _guideX, _guideY;
     private bool _changed;
+
+    // Editing the points of one shape. The numbers are contour and point, or contour and line while bending.
+    private string? _nodesOf;
+    private (int Contour, int Index)? _node;
+    private (int Contour, int Index) _grabbed;
+    private bool _outgoing;           // which handle of the point is dragged
+    private float _bendAt;
 
     public CanvasView() { Focusable = true; ClipToBounds = true; }
 
@@ -137,13 +144,14 @@ public sealed class CanvasView : FrameworkElement
             var pts = new[] { new SKPoint(0, 0), new(s.Width, 0), new(s.Width, s.Height), new(0, s.Height) }.Select(p => ToView(m.MapPoint(p))).ToArray();
             for (int i = 0; i < 4; i++) c.DrawLine(pts[i], pts[(i + 1) % 4], line);
         }
-        if (Tool == Tool.Select && selected.Count > 0)
+        if (EditedShape() is { } edited) PaintNodes(c, edited, line);
+        else if (Tool == Tool.Select && selected.Count > 0)
         {
             using var white = new SKPaint { Color = SKColors.White, IsAntialias = true };
             foreach (var (index, p) in Handles())
             {
                 var v = ToView(p);
-                if (index == 8) { c.DrawCircle(v, 6, white); c.DrawCircle(v, 6, line); }
+                if (index >= 8) { c.DrawCircle(v, index == 8 ? 6 : 5, white); c.DrawCircle(v, index == 8 ? 6 : 5, line); }
                 else { c.DrawRect(v.X - 4, v.Y - 4, 8, 8, white); c.DrawRect(v.X - 4, v.Y - 4, 8, 8, line); }
             }
         }
@@ -158,6 +166,12 @@ public sealed class CanvasView : FrameworkElement
             path.Transform(SKMatrix.CreateScaleTranslation(Zoom, Zoom, _origin.X, _origin.Y));
             c.DrawPath(path, line);
             foreach (var n in _pen) c.DrawCircle(ToView(n.P), 3, line);
+            if (_pen[^1] is var last && last.Handle != SKPoint.Empty)
+            {   // what the drag does to the curve, also before there is a second point
+                SKPoint from = ToView(last.P - last.Handle), to = ToView(last.P + last.Handle);
+                c.DrawLine(from, to, line);
+                c.DrawCircle(from, 4, line); c.DrawCircle(to, 4, line);
+            }
         }
     }
 
@@ -182,7 +196,7 @@ public sealed class CanvasView : FrameworkElement
     private SKRect SelectionBounds(IEnumerable<Shape> shapes) =>
         shapes.Select(Geometry.Bounds).Aggregate((a, b) => { a.Union(b); return a; });
 
-    /// <summary>Handle positions in document units. 0-7 resize (clockwise from top-left), 8 rotates.</summary>
+    /// <summary>Handle positions in document units. 0-7 resize (clockwise from top-left), 8 rotates, 9 bends a line.</summary>
     private IEnumerable<(int, SKPoint)> Handles()
     {
         var sel = Editor.Selected;
@@ -190,7 +204,14 @@ public sealed class CanvasView : FrameworkElement
         {
             var s = sel[0];
             var m = Geometry.Transform(s);
-            for (int i = 0; i < 8; i++) yield return (i, m.MapPoint(Unit[i].X * s.Width, Unit[i].Y * s.Height));
+            // First, so that it wins where handles meet; those next to it would only be in the way.
+            var bend = BendHandle(s);
+            if (bend is { } b) yield return (9, b);
+            for (int i = 0; i < 8; i++)
+            {
+                var p = m.MapPoint(Unit[i].X * s.Width, Unit[i].Y * s.Height);
+                if (bend is not { } at || SKPoint.Distance(p, at) * Zoom > 12) yield return (i, p);
+            }
             var top = m.MapPoint(s.Width / 2, s.FlipY ? s.Height : 0);
             var dir = top - new SKPoint(s.CenterX, s.CenterY);
             if (dir.Length < .001f) dir = new SKPoint(0, -1);
@@ -202,6 +223,13 @@ public sealed class CanvasView : FrameworkElement
             var b = SelectionBounds(sel);
             foreach (var i in new[] { 0, 2, 4, 6 }) yield return (i, new SKPoint(b.Left + Unit[i].X * b.Width, b.Top + Unit[i].Y * b.Height));
         }
+    }
+
+    /// <summary>The middle of a line, unless it is so short that nothing would be left to move it by.</summary>
+    private SKPoint? BendHandle(Shape s)
+    {
+        if (!Geometry.HasNodes(s) || Math.Max(s.Width, s.Height) * Zoom < 48) return null;
+        return NodesOf(s).Middle is { } middle ? Geometry.Transform(s).MapPoint(middle) : null;
     }
 
     // ---------- mouse ----------
@@ -253,12 +281,15 @@ public sealed class CanvasView : FrameworkElement
             _drag = Drag.Create; CaptureMouse(); return;
         }
 
+        if (e.ChangedButton == MouseButton.Left && PressNodes(p, e.ClickCount)) return;
+
         float tolerance = 7 / Zoom;
         foreach (var (index, hp) in Handles())
             if (SKPoint.Distance(hp, p) <= tolerance)
             {
                 _handle = index;
-                _drag = index == 8 ? Drag.Rotate : Drag.Resize;
+                _drag = index switch { 8 => Drag.Rotate, 9 => Drag.Bend, _ => Drag.Resize };
+                if (index == 9) (_grabbed, _bendAt) = ((0, 0), .5f);
                 BeginTransform(); CaptureMouse(); return;
             }
 
@@ -306,6 +337,8 @@ public sealed class CanvasView : FrameworkElement
             case Drag.Move: Move(p, shift); break;
             case Drag.Resize: Resize(p, shift); break;
             case Drag.Rotate: Rotate(p, shift); break;
+            case Drag.Node or Drag.NodeHandle or Drag.Bend:
+                DragNodes(p, shift, (Keyboard.Modifiers & ModifierKeys.Alt) != 0); break;
             case Drag.PenHandle:
                 _pen[^1] = _pen[^1] with { Handle = p - _pen[^1].P }; _last = p; break;
         }
@@ -337,7 +370,7 @@ public sealed class CanvasView : FrameworkElement
             if (r.Width > 1 / Zoom || r.Height > 1 / Zoom)
                 Editor.Select(Editor.Doc.Shapes.Where(x => r.IntersectsWith(Geometry.Bounds(x))).ToArray());
         }
-        else if (drag is Drag.Move or Drag.Resize or Drag.Rotate)
+        else if (Transforms(drag))
         {
             if (_changed) { Editor.NotifyChanged(); Edited?.Invoke(); }
         }
@@ -349,10 +382,12 @@ public sealed class CanvasView : FrameworkElement
     {
         base.OnLostMouseCapture(e);
         if (_drag == Drag.None) return;
-        if (_changed && _drag is Drag.Move or Drag.Resize or Drag.Rotate) { Editor.NotifyChanged(); Edited?.Invoke(); }
+        if (_changed && Transforms(_drag)) { Editor.NotifyChanged(); Edited?.Invoke(); }
         _drag = Drag.None; _creating = null; _guideX = _guideY = null;
         InvalidateVisual();
     }
+
+    private static bool Transforms(Drag drag) => drag is Drag.Move or Drag.Resize or Drag.Rotate or Drag.Node or Drag.NodeHandle or Drag.Bend;
 
     protected override void OnMouseWheel(MouseWheelEventArgs e) => ZoomBy(e.Delta > 0 ? 1.15f : 1 / 1.15f, e.GetPosition(this));
 
@@ -476,6 +511,215 @@ public sealed class CanvasView : FrameworkElement
     {
         var v = SKMatrix.CreateRotationDegrees(-o.Rotation).MapPoint(p.X - o.CenterX, p.Y - o.CenterY);
         return new SKPoint(v.X * (o.FlipX ? -1 : 1) + o.Width / 2, v.Y * (o.FlipY ? -1 : 1) + o.Height / 2);
+    }
+
+    // ---------- points of a path ----------
+
+    /// <summary>True while the points of a shape are shown and can be changed.</summary>
+    public bool EditingNodes => EditedShape() != null;
+
+    /// <summary>Shows the points of the selected path or line, or hides them again.</summary>
+    public void ToggleNodes()
+    {
+        if (EditingNodes) { StopNodes(); return; }
+        if (Editor.Selected is not [var s] || !Geometry.HasNodes(s)) return;
+        Tool = Tool.Select;
+        _nodesOf = s.Id;
+        ToolChanged?.Invoke();
+        InvalidateVisual();
+    }
+
+    public void StopNodes()
+    {
+        if (_nodesOf == null) return;
+        _nodesOf = null; _node = null;
+        ToolChanged?.Invoke();
+        InvalidateVisual();
+    }
+
+    /// <summary>Ends the editing of points when another shape gets selected.</summary>
+    public void SelectionMoved() { if (_nodesOf != null && !EditingNodes) StopNodes(); }
+
+    // Looked up each time, because undo replaces the shapes.
+    private Shape? EditedShape() =>
+        _nodesOf != null && Editor.Selected is [var s] && s.Id == _nodesOf && Geometry.HasNodes(s) ? s : null;
+
+    private static PathNodes NodesOf(Shape s)
+    {
+        using var path = Geometry.Outline(s);
+        return new PathNodes(path);
+    }
+
+    private static PathNode? Find(PathNodes nodes, (int Contour, int Index)? at) =>
+        at is { } n && n.Contour < nodes.Contours.Count && n.Index < nodes.Contours[n.Contour].Nodes.Count ? nodes.Contours[n.Contour].Nodes[n.Index] : null;
+
+    /// <summary>The handles on show: those of the selected point, and the ones facing it on its neighbours.</summary>
+    private List<(int Contour, int Index, bool Outgoing, SKPoint P, SKPoint Node)> NodeHandles(PathNodes nodes)
+    {
+        var result = new List<(int, int, bool, SKPoint, SKPoint)>();
+        if (Find(nodes, _node) == null) return result;
+        var (ci, at) = _node!.Value;
+        var contour = nodes.Contours[ci];
+        void Show(int i, bool outgoing)
+        {
+            if (contour.Closed) i = (i + contour.Nodes.Count) % contour.Nodes.Count;
+            if (i < 0 || i >= contour.Nodes.Count) return;
+            var n = contour.Nodes[i];
+            var h = outgoing ? n.Out : n.In;
+            if (h != n.P) result.Add((ci, i, outgoing, h, n.P));
+        }
+        Show(at, true); Show(at, false);
+        if (contour.Nodes.Count > 2 || !contour.Closed) { Show(at - 1, true); Show(at + 1, false); }
+        return result;
+    }
+
+    private void PaintNodes(SKCanvas c, Shape s, SKPaint line)
+    {
+        var nodes = NodesOf(s);
+        var m = Geometry.Transform(s);
+        SKPoint View(SKPoint p) => ToView(m.MapPoint(p));
+        using var white = new SKPaint { Color = SKColors.White, IsAntialias = true };
+        using var blue = new SKPaint { Color = line.Color, IsAntialias = true };
+        using (var path = nodes.ToPath())
+        {
+            path.Transform(m.PostConcat(SKMatrix.CreateScaleTranslation(Zoom, Zoom, _origin.X, _origin.Y)));
+            c.DrawPath(path, line);
+        }
+        foreach (var h in NodeHandles(nodes))
+        {
+            c.DrawLine(View(h.Node), View(h.P), line);
+            c.DrawCircle(View(h.P), 4, white); c.DrawCircle(View(h.P), 4, line);
+        }
+        for (int ci = 0; ci < nodes.Contours.Count; ci++)
+            for (int i = 0; i < nodes.Contours[ci].Nodes.Count; i++)
+            {
+                var v = View(nodes.Contours[ci].Nodes[i].P);
+                c.DrawRect(v.X - 4, v.Y - 4, 8, 8, _node == (ci, i) ? blue : white);
+                c.DrawRect(v.X - 4, v.Y - 4, 8, 8, line);
+            }
+    }
+
+    /// <summary>A press while points are shown, or a double-click that shows them. Returns false if it is an ordinary press.</summary>
+    private bool PressNodes(SKPoint p, int clicks)
+    {
+        if (EditedShape() is not { } s)
+        {
+            if (clicks != 2) return false;
+            var hit = Editor.Doc.Shapes.LastOrDefault(x => Geometry.HitTest(x, p, 4 / Zoom));
+            if (hit == null || !Geometry.HasNodes(hit)) return false;
+            Editor.SelectOnly(hit);
+            ToggleNodes();
+            return true;
+        }
+
+        var nodes = NodesOf(s);
+        var local = LocalPoint(s, p);
+        float reach = 7 / Zoom;
+        var handle = NodeHandles(nodes).Where(h => SKPoint.Distance(h.P, local) <= reach).OrderBy(h => SKPoint.Distance(h.P, local)).ToList();
+        var point = nodes.Contours.SelectMany((c, ci) => c.Nodes.Select((n, i) => (At: (ci, i), Distance: SKPoint.Distance(n.P, local))))
+            .Where(n => n.Distance <= reach).OrderBy(n => n.Distance).ToList();
+        if (point.Count > 0 && (handle.Count == 0 || point[0].Distance <= SKPoint.Distance(handle[0].P, local)))
+        {
+            _node = _grabbed = point[0].At;
+            if (clicks == 2) { ChangeNodes(n => n.ToggleCorner(_grabbed.Contour, _grabbed.Index)); return true; }
+            _drag = Drag.Node;
+        }
+        else if (handle.Count > 0)
+        {
+            (_grabbed, _outgoing) = ((handle[0].Contour, handle[0].Index), handle[0].Outgoing);
+            _drag = Drag.NodeHandle;
+        }
+        else if (nodes.Nearest(local) is { } near && near.Distance <= Math.Max(5 / Zoom, s.Stroke != null ? s.StrokeWidth / 2 : 0))
+        {
+            if (clicks == 2)
+            {
+                ChangeNodes(n => _node = (near.Contour, n.Insert(near.Contour, near.Segment, near.T)));
+                return true;
+            }
+            (_grabbed, _bendAt) = ((near.Contour, near.Segment), near.T);
+            _drag = Drag.Bend;
+        }
+        else
+        {
+            var hit = Editor.Doc.Shapes.LastOrDefault(x => Geometry.HitTest(x, p, 4 / Zoom));
+            if (hit == s) { _node = null; _drag = Drag.Move; } // inside it: moves the whole shape
+            else
+            {
+                StopNodes();
+                return hit == null;
+            }
+        }
+        BeginTransform();
+        CaptureMouse();
+        InvalidateVisual();
+        return true;
+    }
+
+    private void DragNodes(SKPoint p, bool shift, bool alt)
+    {
+        if (Editor.Selected is not [var s]) return;
+        float dx = p.X - _start.X, dy = p.Y - _start.Y;
+        if (!_changed && Math.Abs(dx) * Zoom < 3 && Math.Abs(dy) * Zoom < 3) return;
+        if (shift) { if (Math.Abs(dx) > Math.Abs(dy)) dy = 0; else dx = 0; }
+
+        // Always from how it was when the button went down, so that nothing adds up along the way
+        var o = _before[0];
+        var nodes = NodesOf(o);
+        var m = Geometry.Transform(o);
+        SKPoint Moved(SKPoint from)
+        {
+            var d = m.MapPoint(from);
+            return LocalPoint(o, SnapPoint(new SKPoint(d.X + dx, d.Y + dy)));
+        }
+        Changing();
+        if (_drag == Drag.Bend)
+        {
+            nodes.Bend(_grabbed.Contour, _grabbed.Index, _bendAt, LocalPoint(o, new SKPoint(_start.X + dx, _start.Y + dy)) - LocalPoint(o, _start));
+            nodes.Straighten(4 / Zoom); // close to straight means straight, which is hard to hit by hand
+        }
+        else
+        {
+            var n = nodes.Contours[_grabbed.Contour].Nodes[_grabbed.Index];
+            if (_drag == Drag.Node) n.MoveTo(Moved(n.P));
+            else n.MoveHandle(_outgoing, Moved(_outgoing ? n.Out : n.In), keepSmooth: !alt);
+        }
+        using var path = nodes.ToPath();
+        Geometry.Reshape(s, o, path);
+    }
+
+    private void ChangeNodes(Action<PathNodes> change)
+    {
+        if (EditedShape() is not { } s) return;
+        var nodes = NodesOf(s);
+        change(nodes);
+        if (nodes.Contours.Count == 0) { Editor.Delete(); return; }
+        using var path = nodes.ToPath();
+        Editor.Apply(() => Geometry.Reshape(s, s.Clone(), path));
+        Edited?.Invoke();
+    }
+
+    /// <summary>Removes the selected point. Returns false if there is none.</summary>
+    public bool DeleteNode()
+    {
+        if (EditedShape() is not { } s || Find(NodesOf(s), _node) == null) return false;
+        var (contour, index) = _node!.Value;
+        _node = null;
+        ChangeNodes(n => n.Remove(contour, index));
+        return true;
+    }
+
+    /// <summary>Moves the selected point. Returns false if there is none.</summary>
+    public bool NudgeNode(float dx, float dy)
+    {
+        if (EditedShape() is not { } s || Find(NodesOf(s), _node) == null) return false;
+        var m = Geometry.Transform(s);
+        ChangeNodes(nodes =>
+        {
+            var n = Find(nodes, _node)!;
+            var p = m.MapPoint(n.P);
+            n.MoveTo(LocalPoint(s, new SKPoint(p.X + dx, p.Y + dy)));
+        });
+        return true;
     }
 
     // ---------- pen ----------

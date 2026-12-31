@@ -31,6 +31,8 @@ The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) 
 
 - Shapes: rectangle, rounded rectangle, ellipse, line, triangle, polygon, star, heart and arrow, plus text, emoji and images
 - Pen: click for corners, drag for curves, click the first point to close, Enter to finish an open line
+- Bend a line: drag the round handle in its middle, and back to make it straight again
+- Change curves: double-click a line or a pen drawing (or press N) to see its points. Drag the line itself to bend it, or drag a point or its handles. Double-click the line to add a point, or a point to switch it between round and corner; Del removes the selected point. Shapes you have combined can be changed the same way
 - Combine shapes: union, subtract, intersect, exclude
 - Align left, centre, right, top, middle or bottom; one object (or one group) aligns to the canvas
 - Group and ungroup, bring forward and send back, flip and rotate
@@ -60,10 +62,11 @@ The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) 
 | F2 | Rename the selected layer |
 | Ctrl++, Ctrl+-, Ctrl+0 | Zoom in, zoom out, fit to window |
 | Arrows | Nudge by 1 px (Shift: 10 px) |
-| Enter, Esc | Finish or cancel a pen line |
+| N | Show or hide the points of a line or path |
+| Enter, Esc | Finish or cancel a pen line; stop editing points |
 | F1 | About |
 
-Shift keeps proportions, straight lines and 15° rotation steps while you drag. Text, emoji and images keep their proportions unless Shift is held. The mouse wheel zooms; drag with the middle button, or hold Space and drag, to pan.
+While you edit points, the arrow keys nudge the selected point, and Alt moves one handle of a round point without the other. Shift keeps proportions, straight lines and 15° rotation steps while you drag. Text, emoji and images keep their proportions unless Shift is held. The mouse wheel zooms; drag with the middle button, or hold Space and drag, to pan.
 
 ## Good to know
 

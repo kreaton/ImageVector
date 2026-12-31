@@ -37,7 +37,7 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         Canvas.Edited = BuildProperties; // refresh position and size after dragging
         Canvas.TextCreated = _ => Dispatcher.BeginInvoke(() => { _textBox?.Focus(); _textBox?.SelectAll(); });
         _editor.Changed += () => { Canvas.InvalidateVisual(); RefreshLayers(); UpdateTitle(); UpdateStatus(); UpdateHistory(); };
-        _editor.SelectionChanged += () => { BuildProperties(); SyncLayerSelection(); Canvas.InvalidateVisual(); UpdateStatus(); };
+        _editor.SelectionChanged += () => { Canvas.SelectionMoved(); BuildProperties(); SyncLayerSelection(); Canvas.InvalidateVisual(); UpdateStatus(); };
         BuildMenu();
         BuildTools();
         BuildLayers();
@@ -526,6 +526,12 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
                 Number("Head %", s.ArrowHead * 100, v => _editor.Selected[0].ArrowHead = v / 100, 0, 1000);
                 Number("Shaft %", s.ArrowShaft * 100, v => _editor.Selected[0].ArrowShaft = v / 100, 1, 100);
             }
+            if (Geometry.HasNodes(s))
+            {
+                var points = new Button { Content = "Edit points", ToolTip = "N, or double-click the line: move its points and bend it" };
+                points.Click += (_, _) => { Canvas.ToggleNodes(); Canvas.Focus(); };
+                Row("Curve", points);
+            }
             Header("Position");
             Number("X", s.X, v => _editor.Selected[0].X = v);
             Number("Y", s.Y, v => _editor.Selected[0].Y = v);
@@ -553,7 +559,8 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
         var d = _editor.Doc;
         var sel = _editor.Selected;
         Status.Text = $"Canvas {d.Width:0} × {d.Height:0}   |   Zoom {Canvas.Zoom * 100:0}%   |   {sel.Count} selected" +
-                      (Canvas.Tool == Tool.Pen ? "   |   Click = corner, drag = curve, click first point to close, Enter to finish, Esc to cancel" : "");
+                      (Canvas.Tool == Tool.Pen ? "   |   Click = corner, drag = curve, click first point to close, Enter to finish, Esc to cancel" : "") +
+                      (Canvas.EditingNodes ? "   |   Drag points, handles or the line itself. Double-click the line to add a point, a point to round it; Del removes it, Esc when done" : "");
     }
 
     private void UpdateTitle() => Title = $"{(_path == null ? "Untitled" : Path.GetFileName(_path))}{(_editor.Dirty ? " *" : "")} – Vectorite";
@@ -788,6 +795,11 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
             MessageBox.Show(this, "Select two or more overlapping shapes or text (not images or lines). The result must not be empty.", "Vectorite");
     }
 
+    private void Nudge(float dx, float dy)
+    {
+        if (!Canvas.NudgeNode(dx, dy)) Change(s => { s.X += dx; s.Y += dy; });
+    }
+
     private void OnKey(object sender, KeyEventArgs e)
     {
         if (Keyboard.FocusedElement is MenuItem) return; // leave Esc and arrows to an open menu
@@ -820,11 +832,13 @@ public partial class MainWindow : Window // the layer list is in MainWindow.Laye
             action = e.Key switch
             {
                 Key.F1 => ShowAbout, Key.F2 => RenameLayer,
-                Key.Delete or Key.Back => _editor.Delete,
+                Key.Delete or Key.Back => () => { if (!Canvas.DeleteNode()) _editor.Delete(); },
+                Key.N => Canvas.ToggleNodes,
+                Key.Enter or Key.Escape when Canvas.EditingNodes => Canvas.StopNodes,
                 Key.Enter when Canvas.Drawing => () => Canvas.FinishPen(false),
                 Key.Escape => () => { if (Canvas.Drawing) Canvas.CancelPen(); else { Canvas.Tool = Tool.Select; _editor.Select(); } },
-                Key.Left => () => Change(s => s.X -= step), Key.Right => () => Change(s => s.X += step),
-                Key.Up => () => Change(s => s.Y -= step), Key.Down => () => Change(s => s.Y += step),
+                Key.Left => () => Nudge(-step, 0), Key.Right => () => Nudge(step, 0),
+                Key.Up => () => Nudge(0, -step), Key.Down => () => Nudge(0, step),
                 Key.V => () => Canvas.Tool = Tool.Select, Key.R => () => Canvas.Tool = Tool.Rectangle,
                 Key.U => () => Canvas.Tool = Tool.Rounded, Key.E => () => Canvas.Tool = Tool.Ellipse,
                 Key.L => () => Canvas.Tool = Tool.Line, Key.S => () => Canvas.Tool = Tool.Star,
