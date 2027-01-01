@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ImageVector.Core/ImageVector.Core.csproj" />
+    <Project Path="src/ImageVector/ImageVector.csproj" />
+    <Project Path="src/ImageVector.Tests/ImageVector.Tests.csproj" />
+  </Folder>
+</Solution>

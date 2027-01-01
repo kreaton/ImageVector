@@ -1,17 +1,17 @@
-# Vectorite
+# Image Vector
 
-[![Release](https://img.shields.io/github/v/release/kreaton/Vectorite)](https://github.com/kreaton/Vectorite/releases/latest)
+[![Release](https://img.shields.io/github/v/release/kreaton/ImageVector)](https://github.com/kreaton/ImageVector/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Windows](https://img.shields.io/badge/platform-Windows-lightgrey)
 ![.NET 10](https://img.shields.io/badge/.NET-10-lightgrey)
 ![WPF](https://img.shields.io/badge/UI-WPF-lightgrey)
-[![GitHub stars](https://img.shields.io/github/stars/kreaton/Vectorite?style=flat&logo=github&color=yellow)](https://github.com/kreaton/Vectorite/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/kreaton/ImageVector?style=flat&logo=github&color=yellow)](https://github.com/kreaton/ImageVector/stargazers)
 
-⭐ If Vectorite earns a place on your machine, [star it on GitHub](https://github.com/kreaton/Vectorite). It's free, made by one developer, and stars are how other people find it. I'd also be grateful if you <a href="https://www.buymeacoffee.com/phejndorf"><img src="https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black" alt="buy me a coffee ☕" align="top"></a> to show your appreciation.
+⭐ If Image Vector earns a place on your machine, [star it on GitHub](https://github.com/kreaton/ImageVector). It's free, made by one developer, and stars are how other people find it. I'd also be grateful if you <a href="https://www.buymeacoffee.com/phejndorf"><img src="https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?style=flat&logo=buymeacoffee&logoColor=black" alt="buy me a coffee ☕" align="top"></a> to show your appreciation.
 
-⬇️ **[Download the installer](https://github.com/kreaton/Vectorite/releases/latest/download/Vectorite-win-Setup.exe)** · [How to install](#install)
+⬇️ **[Download the installer](https://github.com/kreaton/ImageVector/releases/latest/download/ImageVector-win-Setup.exe)** · [How to install](#install)
 
-![Vectorite with a sailing-boat logo on the canvas, the drawing tools on the left and the layers on the right](images/screenshot.png)
+![Image Vector with a sailing-boat logo on the canvas, the drawing tools on the left and the layers on the right](images/screenshot.png)
 
 **A vector editor for logos and icons, for Windows.**
 
@@ -19,13 +19,15 @@ Draw with rectangles, ellipses, stars, hearts, polygons, arrows, lines, text, em
 
 ## Install
 
-**[Download the installer](https://github.com/kreaton/Vectorite/releases/latest/download/Vectorite-win-Setup.exe)** and run it. If your PC doesn't have the .NET 10 Desktop Runtime yet, the installer adds it.
+**[Download the installer](https://github.com/kreaton/ImageVector/releases/latest/download/ImageVector-win-Setup.exe)** and run it. If your PC doesn't have the .NET 10 Desktop Runtime yet, the installer adds it.
 
 The installer isn't code-signed and not many people have downloaded it yet, so expect warnings along the way.
 
 The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) shows each step, and also covers [other blockers](https://kreaton.github.io/WindowsApps/#blocked) such as Smart App Control, antivirus and work PCs.
 
 **You only need to install it once: the app updates itself.** It checks for a newer version each time it starts, downloads it in the background and installs it when you close the app. A bar at the top tells you when a new version is ready, with a button to restart straight away.
+
+**Coming from Vectorite?** That is what Image Vector was called up to version 1.0.15. An installed Vectorite updates itself to Image Vector, and your drawings open as before. Old links to `github.com/kreaton/Vectorite` lead here.
 
 ## What it does
 
@@ -41,7 +43,7 @@ The [illustrated install guide](https://kreaton.github.io/WindowsApps/#install) 
 - Fills, two-colour gradients, outlines and opacity. A gradient has a **Direction** list: left, right, up, down, the four diagonals, a circle from the centre outwards, or an angle of your own. The colour picker has a palette, an eyedropper that picks from anywhere on the screen, hue, saturation, brightness, transparency and hex, and new shapes get the colours you picked last. The direction and the outline thickness appear once there is a gradient or an outline
 - Canvas background: transparent, one colour, or a two-colour gradient with the same directions. Click an empty part of the canvas to see its settings; **Gradient to** gives it a second colour (from white, if there is no background colour yet), and **Direction** then appears. Every export includes it, SVG as a real gradient
 - Grid, and snapping to objects and the grid
-- Import images, SVG files and icons. Simple SVG shapes become editable, with gradients replaced by a single colour (Vectorite tells you when it does this); files using text, CSS, clipping or overlapping see-through groups are placed as one scalable graphic that you can move, resize and rotate. Pictures an SVG links to on the internet or in other files are never fetched
+- Import images, SVG files and icons. Simple SVG shapes become editable, with gradients replaced by a single colour (Image Vector tells you when it does this); files using text, CSS, clipping or overlapping see-through groups are placed as one scalable graphic that you can move, resize and rotate. Pictures an SVG links to on the internet or in other files are never fetched
 - Save as SVG; export a PNG at any size, a multi-size `.ico`, or a PNG set for app icons; copy the canvas to the clipboard as PNG
 
 ## Keyboard shortcuts
@@ -71,7 +73,7 @@ While you edit points, the arrow keys nudge the selected point, and Alt moves on
 ## Good to know
 
 - The blue bar at the top holds the menu and the tools: **New**, **Open** and **Save**; **PNG** and **ICO** export; **Preview** of the icon sizes; **Undo** and **Redo**; the six align buttons; and **Fit**. The name of the open file is in the middle, **About** at the right.
-- Saved SVG files store text and emoji as outlines, so they look the same on a PC without your fonts. The editable text is kept inside the file for Vectorite, so it stays editable when you open the file again. Files saved under its earlier name, Logo Studio, open too.
+- Saved SVG files store text and emoji as outlines, so they look the same on a PC without your fonts. The editable text is kept inside the file for Image Vector, so it stays editable when you open the file again. Files saved under its earlier names, Vectorite and Logo Studio, open too.
 - Emoji with flat colour layers are saved as vectors; any other colour glyph is embedded as a picture.
 - The only network traffic is the update check against this repository's releases.
 - The version is shown in **About**, with the build time and commit.
@@ -97,34 +99,34 @@ The app is built with WPF on .NET 10. Drawing, text and export use SkiaSharp, an
 
 | Folder | What's there |
 |---|---|
-| `src/Vectorite.Core` | The document model, geometry, colours, text layout and colour fonts, rendering, PNG and ICO export, SVG save and import. No WPF |
-| `src/Vectorite/MainWindow` | Title bar with the menu and tools, the property panel, commands and keyboard shortcuts; the layer list is in `MainWindow.Layers.cs` |
-| `src/Vectorite/CanvasView`, `Editor` | The drawing canvas with its tools, and the selection and undo history |
-| `src/Vectorite/ColorPicker`, `ScreenColorPicker`, `GradientDirection`, `Dialogs`, `EmojiWindow`, `IconPreviewWindow` | The colour picker, its screen eyedropper, the gradient directions, the New and export dialogs, the emoji picker, the icon preview |
-| `src/Vectorite.Tests` | xUnit tests: SVG import, undo and redo, saving, backgrounds, text |
-| `src/Vectorite/AboutWindow`, `BuildInfo`, `Updater`, `Program` | About, version stamping, background updates and Velopack's start-up hook |
+| `src/ImageVector.Core` | The document model, geometry, colours, text layout and colour fonts, rendering, PNG and ICO export, SVG save and import. No WPF |
+| `src/ImageVector/MainWindow` | Title bar with the menu and tools, the property panel, commands and keyboard shortcuts; the layer list is in `MainWindow.Layers.cs` |
+| `src/ImageVector/CanvasView`, `Editor` | The drawing canvas with its tools, and the selection and undo history |
+| `src/ImageVector/ColorPicker`, `ScreenColorPicker`, `GradientDirection`, `Dialogs`, `EmojiWindow`, `IconPreviewWindow` | The colour picker, its screen eyedropper, the gradient directions, the New and export dialogs, the emoji picker, the icon preview |
+| `src/ImageVector.Tests` | xUnit tests: SVG import, undo and redo, saving, backgrounds, text |
+| `src/ImageVector/AboutWindow`, `BuildInfo`, `Updater`, `Program` | About, version stamping, background updates and Velopack's start-up hook |
 
 ### Build and run
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). You can also open `Vectorite.slnx` in a Visual Studio version that supports .NET 10.
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). You can also open `ImageVector.slnx` in a Visual Studio version that supports .NET 10.
 
 ```powershell
-dotnet build Vectorite.slnx
+dotnet build ImageVector.slnx
 ```
 
 ```powershell
-dotnet run --project src/Vectorite
+dotnet run --project src/ImageVector
 ```
 
 ### Test
 
 ```powershell
-dotnet test src/Vectorite.Tests
+dotnet test src/ImageVector.Tests
 ```
 
 ### Releases
 
-Every push to `main` runs the tests and, if they pass, builds and publishes the next version as a GitHub release (`.github/workflows/release.yml`, which runs `src/Vectorite/BuildRelease.ps1` with [Velopack](https://velopack.io)). To push without releasing, add `[skip ci]` to the commit message. To build an installer locally without publishing, run `src\Vectorite\BuildRelease.ps1 -LocalOnly`. It needs the vpk tool at the same version as the Velopack package:
+Every push to `main` runs the tests and, if they pass, builds and publishes the next version as a GitHub release (`.github/workflows/release.yml`, which runs `src/ImageVector/BuildRelease.ps1` with [Velopack](https://velopack.io)). To push without releasing, add `[skip ci]` to the commit message. To build an installer locally without publishing, run `src\ImageVector\BuildRelease.ps1 -LocalOnly`. It needs the vpk tool at the same version as the Velopack package:
 
 ```powershell
 dotnet tool install -g vpk --version 1.3.39-g8d2844f
@@ -138,7 +140,7 @@ Major.Minor is set by hand in [`Directory.Build.props`](Directory.Build.props). 
 
 ## Changelog
 
-See [CHANGELOG.md](https://github.com/kreaton/Vectorite/blob/changelog/CHANGELOG.md) for what changed in each release. It is rebuilt from the commit history after every release (`.github/workflows/changelog.yml`).
+See [CHANGELOG.md](https://github.com/kreaton/ImageVector/blob/changelog/CHANGELOG.md) for what changed in each release. It is rebuilt from the commit history after every release (`.github/workflows/changelog.yml`).
 
 ## License & Authorship
 
@@ -149,7 +151,7 @@ This project is distributed under the terms of the [MIT License](LICENSE).
 <!-- notices:start -->
 ### Independent development
 
-Vectorite is an independent, personal project developed by Per Hejndorf. It is not affiliated with, endorsed by or sponsored by Microsoft or any other rights holder. Product names and logos are trademarks of their respective owners and are used only to identify the services and tools the project works with.
+Image Vector is an independent, personal project developed by Per Hejndorf. It is not affiliated with, endorsed by or sponsored by Microsoft or any other rights holder. Product names and logos are trademarks of their respective owners and are used only to identify the services and tools the project works with.
 
 ### Third-party notices and asset provenance
 

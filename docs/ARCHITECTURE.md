@@ -1,17 +1,17 @@
-# How Vectorite is built
+# How Image Vector is built
 
 This document is for developers. It describes the design, the components and every class. For what the app does and how to build it, see the [README](../README.md).
 
 ## Overview
 
 ```
-┌────────────────────────── src/Vectorite (WPF) ──────────────────────────┐
+┌────────────────────────── src/ImageVector (WPF) ────────────────────────┐
 │ MainWindow ── CanvasView      ColorPicker, Dialogs, EmojiWindow,        │
 │      │            │           IconPreviewWindow, AboutWindow            │
 │      └── Editor ──┘           Program, App, Updater, BuildInfo          │
 └─────────────┬───────────────────────────────────────────────────────────┘
               │ uses
-┌─────────────▼──────────── src/Vectorite.Core (no WPF) ──────────────────┐
+┌─────────────▼──────────── src/ImageVector.Core (no WPF) ────────────────┐
 │ Document, Shape     Geometry, TextLayout, ColorFont, Colors             │
 │ Renderer, Raster    SvgFile, SvgImport                                  │
 └─────────────────────────────────────────────────────────────────────────┘
@@ -19,9 +19,9 @@ This document is for developers. It describes the design, the components and eve
 
 | Project | Purpose | Depends on |
 |---|---|---|
-| `src/Vectorite.Core` | The drawing itself: model, geometry, text, rendering, files | SkiaSharp, HarfBuzz, Svg.Skia |
-| `src/Vectorite` | The Windows app: windows, tools, selection, undo, updates | Vectorite.Core, WPF, Velopack |
-| `src/Vectorite.Tests` | xUnit tests for both | Vectorite |
+| `src/ImageVector.Core` | The drawing itself: model, geometry, text, rendering, files | SkiaSharp, HarfBuzz, Svg.Skia |
+| `src/ImageVector` | The Windows app: windows, tools, selection, undo, updates | ImageVector.Core, WPF, Velopack |
+| `src/ImageVector.Tests` | xUnit tests for both | ImageVector |
 
 ## Design decisions
 
@@ -41,7 +41,7 @@ This document is for developers. It describes the design, the components and eve
 
 **Drawings can't use the network.** `Renderer` turns off all external links in the SVG library. The update check is the app's only network traffic.
 
-## Vectorite.Core
+## ImageVector.Core
 
 | Class | File | Responsibility |
 |---|---|---|
@@ -59,7 +59,7 @@ This document is for developers. It describes the design, the components and eve
 | `SvgFile` | `SvgFile.cs` | Writes our SVG files, and reads any SVG: our own losslessly, others through `SvgImport` |
 | `SvgImport` | `SvgImport.cs` | Converts other programs' SVGs to editable shapes, or to one graphic |
 
-## Vectorite (the app)
+## Image Vector (the app)
 
 | Class | File | Responsibility |
 |---|---|---|
